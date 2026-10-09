@@ -70,7 +70,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   const size = props.data?.size ?? null;
   return (
     <>
-      <BaseEdge path={path} markerEnd={props.markerEnd} style={props.data?.plant ? { strokeDasharray: "6 4" } : undefined} />
+      <BaseEdge path={path} {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})} style={props.data?.plant ? { strokeDasharray: "6 4" } : undefined} />
       {!props.data?.plant && (
         <EdgeLabelRenderer>
           <div

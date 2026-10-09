@@ -68,7 +68,7 @@ const TOOLS = [
   { name: "note_unknown", description: "Record something unclear as an open question.", input_schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } },
 ];
 
-export type InterpretResult = { ok: true; calls: ToolCall[] } | { ok: false; error: string };
+export type InterpretResult = { ok: true; callsJson: string } | { ok: false; error: string };
 
 export const interpret = createServerFn({ method: "POST" })
   .inputValidator((input: { utterance: string; diagram: Diagram }) => {
@@ -86,71 +86,96 @@ export const interpret = createServerFn({ method: "POST" })
     };
     const system = `${SYSTEM_PROMPT}\n\nKNOWN_MODELS:\n${KNOWN_MODELS.map((m) => `- ${m.model} (${m.type})`).join("\n")}`;
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "anthropic-version": "2023-06-01",
-        "Lovable-API-Key": key,
-        "X-Lovable-AIG-SDK": "fetch",
+    const messages: any[] = [
+      {
+        role: "user",
+        content: `Current diagram:\n${JSON.stringify(context)}\n\nUser said: "${data.utterance}"\n\nMake every tool call needed (add_node AND connect calls for any flow described). Reference nodes you add by model name.`,
       },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 1024,
-        stream: true,
-        system,
-        tools: TOOLS,
-        messages: [
-          { role: "user", content: `Current diagram:\n${JSON.stringify(context)}\n\nUser said: "${data.utterance}"` },
-        ],
-      }),
-    });
-    if (!res.ok || !res.body) {
-      const t = await res.text().catch(() => "");
-      console.error("AI gateway error", res.status, t);
-      let msg = `AI request failed (${res.status}).`;
-      try {
-        const j = JSON.parse(t);
-        msg = j?.error?.message || j?.message || msg;
-      } catch { /* ignore */ }
-      return { ok: false, error: msg };
-    }
-
-    const blocks = new Map<number, { name: string; json: string }>();
+    ];
     const calls: ToolCall[] = [];
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "";
-    let streamError: string | null = null;
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i: number;
-      while ((i = buf.indexOf("\n\n")) >= 0) {
-        const chunk = buf.slice(0, i);
-        buf = buf.slice(i + 2);
-        for (const line of chunk.split("\n")) {
-          if (!line.startsWith("data:")) continue;
-          let ev: any;
-          try { ev = JSON.parse(line.slice(5).trim()); } catch { continue; }
-          if (ev.type === "content_block_start" && ev.content_block?.type === "tool_use") {
-            blocks.set(ev.index, { name: ev.content_block.name, json: "" });
-          } else if (ev.type === "content_block_delta" && ev.delta?.type === "input_json_delta") {
-            const b = blocks.get(ev.index);
-            if (b) b.json += ev.delta.partial_json ?? "";
-          } else if (ev.type === "content_block_stop") {
-            const b = blocks.get(ev.index);
-            if (b) {
-              try { calls.push({ name: b.name, input: b.json ? JSON.parse(b.json) : {} }); } catch { /* skip */ }
-              blocks.delete(ev.index);
-            }
-          } else if (ev.type === "error") {
-            streamError = ev.error?.message ?? "AI stream error";
-          }
+    for (let round = 0; round < 3; round++) {
+      const r = await callOnce(key, system, messages);
+      if ("error" in r) {
+        if (calls.length) break;
+        return { ok: false, error: r.error };
+      }
+      calls.push(...r.blocks.map((b) => ({ name: b.name, input: b.input })));
+      if (r.stop !== "tool_use" || r.blocks.length === 0) break;
+      messages.push({ role: "assistant", content: r.content });
+      messages.push({
+        role: "user",
+        content: r.blocks.map((b) => ({ type: "tool_result", tool_use_id: b.id, content: "applied" })),
+      });
+    }
+    return { ok: true, callsJson: JSON.stringify(calls) };
+  });
+
+async function callOnce(key: string, system: string, messages: unknown[]) {
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "anthropic-version": "2023-06-01",
+      "Lovable-API-Key": key,
+      "X-Lovable-AIG-SDK": "fetch",
+    },
+    body: JSON.stringify({ model: MODEL, max_tokens: 1024, stream: true, system, tools: TOOLS, messages }),
+  });
+  if (!res.ok || !res.body) {
+    const t = await res.text().catch(() => "");
+    console.error("AI gateway error", res.status, t);
+    let msg = `AI request failed (${res.status}).`;
+    try {
+      const j = JSON.parse(t);
+      msg = j?.error?.message || j?.message || msg;
+    } catch { /* ignore */ }
+    return { error: msg };
+  }
+  const open = new Map<number, { id: string; name: string; json: string } | { text: string }>();
+  const blocks: { id: string; name: string; input: Record<string, unknown> }[] = [];
+  const content: unknown[] = [];
+  let stop: string | null = null;
+  let streamError: string | null = null;
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      for (const line of chunk.split("\n")) {
+        if (!line.startsWith("data:")) continue;
+        let ev: any;
+        try { ev = JSON.parse(line.slice(5).trim()); } catch { continue; }
+        if (ev.type === "content_block_start") {
+          const cb = ev.content_block;
+          if (cb?.type === "tool_use") open.set(ev.index, { id: cb.id, name: cb.name, json: "" });
+          else if (cb?.type === "text") open.set(ev.index, { text: "" });
+        } else if (ev.type === "content_block_delta") {
+          const b = open.get(ev.index) as any;
+          if (b && ev.delta?.type === "input_json_delta") b.json += ev.delta.partial_json ?? "";
+          if (b && ev.delta?.type === "text_delta") b.text += ev.delta.text ?? "";
+        } else if (ev.type === "content_block_stop") {
+          const b = open.get(ev.index) as any;
+          if (b && "name" in b) {
+            let input: Record<string, unknown> = {};
+            try { input = b.json ? JSON.parse(b.json) : {}; } catch { /* skip */ }
+            blocks.push({ id: b.id, name: b.name, input });
+            content.push({ type: "tool_use", id: b.id, name: b.name, input });
+          } else if (b?.text) content.push({ type: "text", text: b.text });
+          open.delete(ev.index);
+        } else if (ev.type === "message_delta") {
+          stop = ev.delta?.stop_reason ?? stop;
+        } else if (ev.type === "error") {
+          streamError = ev.error?.message ?? "AI stream error";
         }
       }
     }
-    if (streamError && calls.length === 0) return { ok: false, error: streamError };
-    return { ok: true, calls };
-  });
+  }
+  if (streamError && blocks.length === 0) return { error: streamError };
+  return { blocks, content, stop };
+}

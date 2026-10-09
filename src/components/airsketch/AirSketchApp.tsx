@@ -14,7 +14,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Download, FileJson, FileText, Image as ImageIcon, Mic, MicOff, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Undo2, Upload, X, Sparkles, Loader2,
+  Download, FileText, Image as ImageIcon, Mic, MicOff, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Undo2, Upload, X, Sparkles, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,9 +26,9 @@ import { cn } from "@/lib/utils";
 import { KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, sinks } from "@/lib/airsketch/layout";
-import { interpret } from "@/lib/airsketch/interpret.functions";
+import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
-import { emptyDiagram, type Diagram, type NodeType } from "@/lib/airsketch/types";
+import { emptyDiagram, type Diagram, type NodeType, type ToolCall } from "@/lib/airsketch/types";
 import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 
@@ -39,7 +39,7 @@ interface LogEntry {
   text: string;
   status: "pending" | "ok" | "nochange" | "error";
   summary: string[];
-  error?: string;
+  error?: string | undefined;
 }
 
 type Sel = { kind: "node" | "edge"; id: string } | null;
@@ -60,13 +60,13 @@ function useHistory() {
   }, []);
   const undo = useCallback(() => setState((s) => {
     if (!s.past.length) return s;
-    const prev = s.past[s.past.length - 1];
+    const prev = s.past[s.past.length - 1]!;
     ref.current = prev;
     return { past: s.past.slice(0, -1), present: prev, future: [s.present, ...s.future] };
   }), []);
   const redo = useCallback(() => setState((s) => {
     if (!s.future.length) return s;
-    const [next, ...rest] = s.future;
+    const next = s.future[0]!; const rest = s.future.slice(1);
     ref.current = next;
     return { past: [...s.past, s.present], present: next, future: rest };
   }), []);
@@ -151,13 +151,14 @@ function Editor() {
     setBusy((b) => b + 1);
     queue.current = queue.current.then(async () => {
       try {
-        const res = await interpretFn({ data: { utterance: utter, diagram: h.ref.current } });
+        const res = (await interpretFn({ data: { utterance: utter, diagram: h.ref.current } })) as InterpretResult;
         if (!res.ok) throw new Error(res.error);
-        if (res.calls.length === 0) {
+        const calls = JSON.parse(res.callsJson) as ToolCall[];
+        if (calls.length === 0) {
           setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "nochange", summary: ["No change made"] } : e)));
           return;
         }
-        const { diagram: next, summary } = applyToolCalls(h.ref.current, res.calls);
+        const { diagram: next, summary } = applyToolCalls(h.ref.current, calls);
         h.commit(next);
         setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "ok", summary } : e)));
       } catch (err) {
@@ -555,4 +556,3 @@ export function AirSketchApp() {
   );
 }
 
-export { FileJson };
