@@ -101,7 +101,10 @@ export const interpret = createServerFn({ method: "POST" })
         system,
         tools: TOOLS,
         messages: [
-          { role: "user", content: `Current diagram:\n${JSON.stringify(context)}\n\nUser said: "${data.utterance}"` },
+          {
+            role: "user",
+            content: `Current diagram:\n${JSON.stringify(context)}\n\nUser said: "${data.utterance}"\n\nMake every tool call needed in this single response (all add_node calls AND all connect calls for any flow described). You will not get another turn or see tool results. To connect nodes you add now, reference them by model name.`,
+          },
         ],
       }),
     });
