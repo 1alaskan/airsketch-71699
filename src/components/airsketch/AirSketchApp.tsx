@@ -1,0 +1,558 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Background,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  ReactFlowProvider,
+  applyNodeChanges,
+  useReactFlow,
+  type Connection,
+  type Node,
+  type NodeChange,
+} from "@xyflow/react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import {
+  Download, FileJson, FileText, Image as ImageIcon, Mic, MicOff, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Undo2, Upload, X, Sparkles, Loader2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
+import { applyToolCalls, formatSize, nodeName, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
+import { computeLayout, sinks } from "@/lib/airsketch/layout";
+import { interpret } from "@/lib/airsketch/interpret.functions";
+import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
+import { emptyDiagram, type Diagram, type NodeType } from "@/lib/airsketch/types";
+import { useSpeech } from "@/hooks/use-speech";
+import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
+
+const STORAGE = "airsketch:diagram:v1";
+
+interface LogEntry {
+  id: number;
+  text: string;
+  status: "pending" | "ok" | "nochange" | "error";
+  summary: string[];
+  error?: string;
+}
+
+type Sel = { kind: "node" | "edge"; id: string } | null;
+
+function useHistory() {
+  const [state, setState] = useState<{ past: Diagram[]; present: Diagram; future: Diagram[] }>({
+    past: [], present: emptyDiagram(), future: [],
+  });
+  const ref = useRef(state.present);
+  ref.current = state.present;
+  const commit = useCallback((next: Diagram) => {
+    ref.current = next;
+    setState((s) => ({ past: [...s.past.slice(-99), s.present], present: next, future: [] }));
+  }, []);
+  const replace = useCallback((next: Diagram) => {
+    ref.current = next;
+    setState((s) => ({ ...s, present: next }));
+  }, []);
+  const undo = useCallback(() => setState((s) => {
+    if (!s.past.length) return s;
+    const prev = s.past[s.past.length - 1];
+    ref.current = prev;
+    return { past: s.past.slice(0, -1), present: prev, future: [s.present, ...s.future] };
+  }), []);
+  const redo = useCallback(() => setState((s) => {
+    if (!s.future.length) return s;
+    const [next, ...rest] = s.future;
+    ref.current = next;
+    return { past: [...s.past, s.present], present: next, future: rest };
+  }), []);
+  return { diagram: state.present, ref, commit, replace, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0 };
+}
+
+function pipeColor() {
+  if (typeof window === "undefined") return "currentColor";
+  return getComputedStyle(document.documentElement).getPropertyValue("--pipe").trim() || "currentColor";
+}
+
+function Editor() {
+  const h = useHistory();
+  const { diagram } = h;
+  const rf = useReactFlow();
+  const interpretFn = useServerFn(interpret);
+  const [sel, setSel] = useState<Sel>(null);
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [text, setText] = useState("");
+  const [edgeDialog, setEdgeDialog] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [busy, setBusy] = useState(0);
+  const loaded = useRef(false);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const logId = useRef(1);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // load + autosave
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE);
+      if (raw) h.replace({ ...emptyDiagram(), ...JSON.parse(raw) });
+    } catch { /* ignore */ }
+    loaded.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (loaded.current) localStorage.setItem(STORAGE, JSON.stringify(diagram));
+  }, [diagram]);
+
+  // React Flow nodes derived from the diagram
+  const color = useMemo(pipeColor, []);
+  const built = useMemo(() => {
+    const { pos, plant } = computeLayout(diagram);
+    const nodes: Node[] = diagram.nodes.map((n) => ({
+      id: n.id,
+      type: "equipment",
+      position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
+      data: { node: n },
+    }));
+    const sinkIds = sinks(diagram);
+    if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
+    const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
+    const edges: PipeEdgeT[] = [
+      ...diagram.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, type: "pipe" as const, data: { size: e.size }, markerEnd: marker, selected: sel?.kind === "edge" && sel.id === e.id })),
+      ...sinkIds.map((s) => ({ id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, data: { size: null, plant: true }, markerEnd: marker, selectable: false })),
+    ];
+    return { nodes, edges };
+  }, [diagram, color, sel]);
+
+  const [rfNodes, setRfNodes] = useState<Node[]>([]);
+  useEffect(() => {
+    setRfNodes((prev) => {
+      const selected = new Set(prev.filter((n) => n.selected).map((n) => n.id));
+      return built.nodes.map((n) => ({ ...n, selected: selected.has(n.id) }));
+    });
+  }, [built.nodes]);
+  const onNodesChange = useCallback((c: NodeChange[]) => setRfNodes((n) => applyNodeChanges(c, n)), []);
+
+  // fit view as diagram grows
+  const count = diagram.nodes.length;
+  useEffect(() => {
+    const t = setTimeout(() => rf.fitView({ padding: 0.25, duration: 400, maxZoom: 1.2 }), 60);
+    return () => clearTimeout(t);
+  }, [count, rf]);
+
+  // commands
+  const runCommand = useCallback((utter: string, existingId?: number) => {
+    const id = existingId ?? logId.current++;
+    if (existingId) setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "pending", error: undefined } : e)));
+    else setLog((l) => [{ id, text: utter, status: "pending", summary: [] }, ...l]);
+    setBusy((b) => b + 1);
+    queue.current = queue.current.then(async () => {
+      try {
+        const res = await interpretFn({ data: { utterance: utter, diagram: h.ref.current } });
+        if (!res.ok) throw new Error(res.error);
+        if (res.calls.length === 0) {
+          setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "nochange", summary: ["No change made"] } : e)));
+          return;
+        }
+        const { diagram: next, summary } = applyToolCalls(h.ref.current, res.calls);
+        h.commit(next);
+        setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "ok", summary } : e)));
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Request failed";
+        toast.error("Couldn't apply that command", { description: msg });
+        setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "error", error: msg } : e)));
+      } finally {
+        setBusy((b) => b - 1);
+      }
+    });
+  }, [h, interpretFn]);
+
+  const speech = useSpeech(runCommand);
+
+  const send = () => {
+    const t = text.trim();
+    if (!t) return;
+    setText("");
+    runCommand(t);
+  };
+
+  const runSample = () => {
+    const { diagram: next, summary } = applyToolCalls(h.ref.current, SAMPLE_CALLS);
+    h.commit(next);
+    setLog((l) => [{ id: logId.current++, text: "Sample system", status: "ok", summary }, ...l]);
+  };
+
+  // manual edits
+  const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
+  const onDragStop = (_: unknown, node: Node) => {
+    setDragging(false);
+    if (node.id === "__plant") return;
+    update((d) => {
+      const n = d.nodes.find((x) => x.id === node.id);
+      if (n) Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
+      return d;
+    });
+  };
+  const onConnect = (c: Connection) => {
+    if (!c.source || !c.target || c.target === "__plant") return;
+    update((d) => {
+      if (!d.edges.some((e) => e.source === c.source && e.target === c.target))
+        d.edges.push({ id: `e${d.seq++}`, source: c.source!, target: c.target!, size: null });
+      return d;
+    });
+  };
+  const addNode = () => {
+    const d = structuredClone(h.ref.current);
+    const id = `n${d.seq++}`;
+    d.nodes.push({ id, type: "other", model: null, label: "", notes: "", locked: false });
+    d.lastRef = id;
+    h.commit(d);
+    setSel({ kind: "node", id });
+  };
+
+  // save / load / export
+  const fileBase = (diagram.title || "airsketch").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "airsketch";
+  const saveJson = () => {
+    const blob = new Blob([JSON.stringify(diagram, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    download(url, `${fileBase}.json`);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const loadJson = async (f: File) => {
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error("Not an AirSketch file");
+      h.commit({ ...emptyDiagram(), ...data });
+      toast.success("Diagram loaded");
+    } catch (e) {
+      toast.error("Couldn't load file", { description: e instanceof Error ? e.message : undefined });
+    }
+  };
+  const exportPng = async () => {
+    try {
+      const { url } = await renderDiagramPng(rfNodes, diagram.title);
+      download(url, `${fileBase}.png`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Export failed"); }
+  };
+  const doPdf = async () => {
+    try { await exportPdf(rfNodes, diagram.title, `${fileBase}.pdf`); } catch (e) { toast.error(e instanceof Error ? e.message : "Export failed"); }
+  };
+
+  // keyboard undo/redo
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) h.redo(); else h.undo();
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [h]);
+
+  const selNode = sel?.kind === "node" ? diagram.nodes.find((n) => n.id === sel.id) : undefined;
+  const selEdge = sel?.kind === "edge" ? diagram.edges.find((e) => e.id === sel.id) : undefined;
+
+  return (
+    <div className="flex h-dvh flex-col bg-background">
+      {/* Top bar */}
+      <header className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
+        <div className="flex items-center gap-2 pr-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded bg-primary font-mono text-xs font-bold text-primary-foreground">AS</div>
+          <span className="hidden font-semibold tracking-tight sm:inline">AirSketch</span>
+        </div>
+        <Input
+          aria-label="Diagram title"
+          value={diagram.title}
+          onChange={(e) => h.replace({ ...h.ref.current, title: e.target.value })}
+          className="h-8 w-full min-w-0 flex-1 font-medium sm:max-w-xs"
+        />
+        <div className="flex flex-wrap items-center gap-1">
+          <Button size="sm" variant="ghost" onClick={h.undo} disabled={!h.canUndo} aria-label="Undo"><Undo2 /> <span className="hidden lg:inline">Undo</span></Button>
+          <Button size="sm" variant="ghost" onClick={h.redo} disabled={!h.canRedo} aria-label="Redo"><Redo2 /> <span className="hidden lg:inline">Redo</span></Button>
+          <div className="mx-1 h-5 w-px bg-border" />
+          <Button size="sm" variant="outline" onClick={saveJson}><Download /> <span className="hidden md:inline">Save JSON</span></Button>
+          <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}><Upload /> <span className="hidden md:inline">Load JSON</span></Button>
+          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) loadJson(f); e.target.value = ""; }} />
+          <Button size="sm" variant="outline" onClick={exportPng}><ImageIcon /> <span className="hidden md:inline">PNG</span></Button>
+          <Button size="sm" variant="outline" onClick={doPdf}><FileText /> <span className="hidden md:inline">PDF</span></Button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        {/* Canvas */}
+        <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]">
+          <ReactFlow
+            className={cn(!dragging && "rf-auto")}
+            nodes={rfNodes}
+            edges={built.edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onNodesChange={onNodesChange}
+            onNodeDragStart={() => setDragging(true)}
+            onNodeDragStop={onDragStop}
+            onConnect={onConnect}
+            onNodeClick={(_, n) => n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
+            onEdgeClick={(_, e) => !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
+            onPaneClick={() => setSel(null)}
+            deleteKeyCode={null}
+            minZoom={0.2}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background gap={20} size={1.2} color="var(--grid)" />
+            <Controls showInteractive={false} position="bottom-left" />
+          </ReactFlow>
+
+          <div className="absolute left-3 top-3 flex gap-2">
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={addNode}><Plus /> Node</Button>
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
+          </div>
+
+          {diagram.nodes.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+              <div className="pointer-events-auto max-w-sm text-center">
+                <p className="text-lg font-semibold">Describe the system</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Try “GX-5 feeds a 1 inch line into the FX31N dryer, then a DD50+ filter, then the receiver.”
+                </p>
+                <Button size="sm" variant="outline" className="mt-4" onClick={runSample}><Sparkles /> Load sample system</Button>
+              </div>
+            </div>
+          )}
+
+          {(selNode || selEdge) && (
+            <div className="absolute right-3 top-3 w-72 max-w-[calc(100%-1.5rem)] rounded-md border bg-card p-4 shadow-lg">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-semibold">{selNode ? "Equipment" : "Pipe"}</h3>
+                <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setSel(null)} aria-label="Close"><X /></Button>
+              </div>
+              {selNode && (
+                <NodeEditor
+                  key={selNode.id}
+                  node={selNode}
+                  onChange={(f) => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) Object.assign(n, f); d.lastRef = selNode.id; return d; })}
+                  onDelete={() => { update((d) => removeNode(d, selNode.id)); setSel(null); }}
+                  onUnlock={() => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) n.locked = false; return d; })}
+                />
+              )}
+              {selEdge && (
+                <EdgeEditor
+                  key={selEdge.id}
+                  label={`${nodeName(diagram.nodes.find((n) => n.id === selEdge.source)!)} → ${nodeName(diagram.nodes.find((n) => n.id === selEdge.target)!)}`}
+                  size={selEdge.size}
+                  onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
+                  onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Command panel */}
+        <aside className="flex min-h-0 flex-1 flex-col border-t bg-card md:flex-[3] md:border-l md:border-t-0">
+          <div className="space-y-3 border-b p-4">
+            <div className="flex items-center gap-3">
+              <Button
+                size="icon"
+                variant={speech.listening ? "destructive" : "default"}
+                className={cn("h-12 w-12 shrink-0 rounded-full", speech.listening && "animate-listening")}
+                onClick={speech.toggle}
+                disabled={!speech.supported}
+                aria-label={speech.listening ? "Stop listening" : "Start listening"}
+              >
+                {speech.listening ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+              </Button>
+              <div className="min-w-0 flex-1 text-sm">
+                {!speech.supported ? (
+                  <span className="text-muted-foreground">Voice isn't supported in this browser. Type below.</span>
+                ) : speech.listening ? (
+                  <span className="flex items-center gap-2 font-medium text-live"><span className="h-2 w-2 animate-pulse rounded-full bg-live" /> Listening…</span>
+                ) : (
+                  <span className="text-muted-foreground">Tap the mic and talk through the setup.</span>
+                )}
+                {busy > 0 && <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" /> Updating diagram…</span>}
+              </div>
+            </div>
+            <div className={cn("min-h-12 rounded border bg-muted px-3 py-2 font-mono text-sm", !speech.interim && "text-muted-foreground")}>
+              {speech.interim || "Live transcript appears here"}
+            </div>
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(); }}>
+              <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a command and press Enter" />
+              <Button type="submit" size="icon" aria-label="Send" disabled={!text.trim()}><Send /></Button>
+            </form>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {diagram.questions.length > 0 && (
+              <section className="border-b p-4">
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Open questions</h4>
+                <ul className="space-y-1.5">
+                  {diagram.questions.map((q) => (
+                    <li key={q.id} className="flex items-start gap-2 rounded border border-warning bg-warning-soft px-2 py-1.5 text-sm">
+                      <span className="flex-1">{q.text}</span>
+                      <button className="text-muted-foreground hover:text-foreground" aria-label="Dismiss" onClick={() => update((d) => ({ ...d, questions: d.questions.filter((x) => x.id !== q.id) }))}><X className="size-4" /></button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section className="p-4">
+              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Command log</h4>
+              {log.length === 0 && <p className="text-sm text-muted-foreground">No commands yet.</p>}
+              <ul className="space-y-2">
+                {log.map((e) => (
+                  <li key={e.id} className="rounded border p-2.5 text-sm">
+                    <div className="flex items-start gap-2">
+                      <span className="flex-1 font-medium">“{e.text}”</span>
+                      {e.status === "pending" && <Loader2 className="mt-0.5 size-4 animate-spin text-muted-foreground" />}
+                    </div>
+                    {e.status === "error" && (
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-destructive">
+                        <span className="text-xs">{e.error}</span>
+                        <Button size="sm" variant="outline" className="h-7" onClick={() => runCommand(e.text, e.id)}><RotateCcw /> Retry</Button>
+                      </div>
+                    )}
+                    {e.summary.length > 0 && (
+                      <p className={cn("mt-1 text-xs", e.status === "nochange" ? "italic text-muted-foreground" : "text-steel")}>{e.summary.join(" ")}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </aside>
+      </div>
+
+      <AddEdgeDialog
+        open={edgeDialog}
+        onOpenChange={setEdgeDialog}
+        nodes={diagram.nodes.map((n) => ({ id: n.id, name: `${nodeName(n)} (${n.id})` }))}
+        onAdd={(source, target, size) => update((d) => { const id = `e${d.seq++}`; d.edges.push({ id, source, target, size }); d.lastRef = id; return d; })}
+      />
+    </div>
+  );
+}
+
+function NodeEditor({ node, onChange, onDelete, onUnlock }: {
+  node: Diagram["nodes"][number];
+  onChange: (f: Partial<Diagram["nodes"][number]>) => void;
+  onDelete: () => void;
+  onUnlock: () => void;
+}) {
+  const [model, setModel] = useState(node.model ?? "");
+  const [notes, setNotes] = useState(node.notes);
+  const [label, setLabel] = useState(node.label);
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <Label className="text-xs">Model</Label>
+        <Input
+          list="known-models"
+          value={model}
+          placeholder="Unknown"
+          onChange={(e) => setModel(e.target.value)}
+          onBlur={() => model.trim() !== (node.model ?? "") && onChange({ model: model.trim() || null })}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          className="font-mono"
+        />
+        <datalist id="known-models">{KNOWN_MODELS.map((m) => <option key={m.model} value={m.model} />)}</datalist>
+        <div className="flex flex-wrap gap-1 pt-1">
+          {KNOWN_MODELS.map((m) => (
+            <button key={m.model} className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent", node.model === m.model && "border-primary bg-accent")}
+              onClick={() => { setModel(m.model); onChange({ model: m.model, type: m.type }); }}>{m.model}</button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-1">
+        <Label className="text-xs">Type</Label>
+        <Select value={node.type} onValueChange={(v) => onChange({ type: v as NodeType })}>
+          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+          <SelectContent>{NODE_TYPES.map((t) => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <Label className="text-xs">Label</Label>
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== node.label && onChange({ label })} />
+      </div>
+      <div className="space-y-1">
+        <Label className="text-xs">Notes</Label>
+        <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== node.notes && onChange({ notes })} />
+      </div>
+      <div className="flex justify-between gap-2">
+        {node.locked ? <Button size="sm" variant="ghost" onClick={onUnlock}>Auto-position</Button> : <span />}
+        <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
+      </div>
+    </div>
+  );
+}
+
+const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
+
+function EdgeEditor({ label, size, onChange, onDelete }: { label: string; size: string | null; onChange: (s: string | null) => void; onDelete: () => void }) {
+  const [v, setV] = useState(size ?? "");
+  return (
+    <div className="space-y-3">
+      <p className="font-mono text-xs text-muted-foreground">{label}</p>
+      <div className="space-y-1">
+        <Label className="text-xs">Pipe size (inches)</Label>
+        <Input value={v} placeholder="Unknown" className="font-mono" onChange={(e) => setV(e.target.value)} onBlur={() => onChange(v.trim() || null)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+        <div className="flex flex-wrap gap-1 pt-1">
+          {SIZES.map((s) => (
+            <button key={s} className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent", size === s && "border-primary bg-accent")} onClick={() => { setV(s); onChange(s); }}>{formatSize(s)}</button>
+          ))}
+        </div>
+      </div>
+      <div className="flex justify-end">
+        <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete pipe</Button>
+      </div>
+    </div>
+  );
+}
+
+function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
+  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; name: string }[]; onAdd: (s: string, t: string, size: string | null) => void;
+}) {
+  const [s, setS] = useState("");
+  const [t, setT] = useState("");
+  const [size, setSize] = useState("");
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader><DialogTitle>Add pipe</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          {[["From", s, setS], ["To", t, setT]].map(([l, v, set]) => (
+            <div key={l as string} className="space-y-1">
+              <Label className="text-xs">{l as string}</Label>
+              <Select value={v as string} onValueChange={set as (v: string) => void}>
+                <SelectTrigger><SelectValue placeholder="Choose equipment" /></SelectTrigger>
+                <SelectContent>{nodes.map((n) => <SelectItem key={n.id} value={n.id}>{n.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          ))}
+          <div className="space-y-1">
+            <Label className="text-xs">Pipe size (inches, optional)</Label>
+            <Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. 1" className="font-mono" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button disabled={!s || !t || s === t} onClick={() => { onAdd(s, t, size.trim() || null); onOpenChange(false); setS(""); setT(""); setSize(""); }}>Add pipe</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function AirSketchApp() {
+  return (
+    <ReactFlowProvider>
+      <Editor />
+    </ReactFlowProvider>
+  );
+}
+
+export { FileJson };
