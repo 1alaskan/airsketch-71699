@@ -28,7 +28,7 @@ import { applyToolCalls, formatSize, nodeName, removeNode, SAMPLE_CALLS } from "
 import { computeLayout, sinks } from "@/lib/airsketch/layout";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
-import { emptyDiagram, type Diagram, type NodeType } from "@/lib/airsketch/types";
+import { emptyDiagram, type Diagram, type NodeType, type ToolCall } from "@/lib/airsketch/types";
 import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 
@@ -151,13 +151,14 @@ function Editor() {
     setBusy((b) => b + 1);
     queue.current = queue.current.then(async () => {
       try {
-        const res: InterpretResult = await interpretFn({ data: { utterance: utter, diagram: h.ref.current } });
+        const res = (await interpretFn({ data: { utterance: utter, diagram: h.ref.current } })) as InterpretResult;
         if (!res.ok) throw new Error(res.error);
-        if (res.calls.length === 0) {
+        const calls = JSON.parse(callsJson) as ToolCall[];
+        if (calls.length === 0) {
           setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "nochange", summary: ["No change made"] } : e)));
           return;
         }
-        const { diagram: next, summary } = applyToolCalls(h.ref.current, res.calls);
+        const { diagram: next, summary } = applyToolCalls(h.ref.current, calls);
         h.commit(next);
         setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "ok", summary } : e)));
       } catch (err) {

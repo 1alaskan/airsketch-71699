@@ -68,7 +68,7 @@ const TOOLS = [
   { name: "note_unknown", description: "Record something unclear as an open question.", input_schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } },
 ];
 
-export type InterpretResult = { ok: true; calls: ToolCall[] } | { ok: false; error: string };
+export type InterpretResult = { ok: true; callsJson: string } | { ok: false; error: string };
 
 export const interpret = createServerFn({ method: "POST" })
   .inputValidator((input: { utterance: string; diagram: Diagram }) => {
@@ -152,5 +152,5 @@ export const interpret = createServerFn({ method: "POST" })
       }
     }
     if (streamError && calls.length === 0) return { ok: false, error: streamError };
-    return { ok: true, calls };
+    return { ok: true, callsJson: JSON.stringify(calls) };
   });
