@@ -39,7 +39,7 @@ interface LogEntry {
   text: string;
   status: "pending" | "ok" | "nochange" | "error";
   summary: string[];
-  error?: string;
+  error?: string | undefined;
 }
 
 type Sel = { kind: "node" | "edge"; id: string } | null;
@@ -60,13 +60,13 @@ function useHistory() {
   }, []);
   const undo = useCallback(() => setState((s) => {
     if (!s.past.length) return s;
-    const prev = s.past[s.past.length - 1];
+    const prev = s.past[s.past.length - 1]!;
     ref.current = prev;
     return { past: s.past.slice(0, -1), present: prev, future: [s.present, ...s.future] };
   }), []);
   const redo = useCallback(() => setState((s) => {
     if (!s.future.length) return s;
-    const [next, ...rest] = s.future;
+    const next = s.future[0]!; const rest = s.future.slice(1);
     ref.current = next;
     return { past: [...s.past, s.present], present: next, future: rest };
   }), []);
