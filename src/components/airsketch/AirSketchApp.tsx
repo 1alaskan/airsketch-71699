@@ -153,7 +153,7 @@ function Editor() {
       try {
         const res = (await interpretFn({ data: { utterance: utter, diagram: h.ref.current } })) as InterpretResult;
         if (!res.ok) throw new Error(res.error);
-        const calls = JSON.parse(callsJson) as ToolCall[];
+        const calls = JSON.parse(res.callsJson) as ToolCall[];
         if (calls.length === 0) {
           setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "nochange", summary: ["No change made"] } : e)));
           return;
