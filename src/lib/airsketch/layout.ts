@@ -10,7 +10,7 @@ const BASE: Record<NodeType, number> = {
   receiver: 4,
 };
 
-export const COL_W = 230;
+export const COL_W = 290;
 export const ROW_H = 170;
 
 /** Left-to-right auto layout. Returns positions for every node plus the "To plant" node. */
