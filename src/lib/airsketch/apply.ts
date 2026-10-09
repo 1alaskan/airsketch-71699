@@ -1,0 +1,164 @@
+import { knownModelType, normalizeModel, NODE_TYPES } from "./config";
+import type { DEdge, Diagram, DNode, NodeType, ToolCall } from "./types";
+
+export const nodeName = (n: DNode) => n.model || n.label || n.type;
+
+export function formatSize(size: string | null): string {
+  if (!size) return "?";
+  return size.replace(/["”]|\s*(in|inch|inches)$/i, "").trim() + '"';
+}
+
+function cleanSize(v: unknown): string | null {
+  if (v === null || v === undefined || v === "") return null;
+  const s = String(v).replace(/["”]|\s*(in|inch|inches)$/i, "").trim();
+  return s || null;
+}
+
+function asType(v: unknown, fallback: NodeType): NodeType {
+  const s = String(v ?? "").toLowerCase();
+  return (NODE_TYPES as string[]).includes(s) ? (s as NodeType) : fallback;
+}
+
+export function resolveNode(d: Diagram, ref: unknown): DNode | undefined {
+  if (ref === null || ref === undefined) return undefined;
+  const r = String(ref).trim();
+  if (!r) return undefined;
+  if (/^(it|that|this)$/i.test(r) && d.lastRef) return d.nodes.find((n) => n.id === d.lastRef);
+  const byId = d.nodes.find((n) => n.id === r);
+  if (byId) return byId;
+  const k = normalizeModel(r);
+  const rev = [...d.nodes].reverse();
+  return (
+    rev.find((n) => n.model && normalizeModel(n.model) === k) ||
+    rev.find((n) => normalizeModel(n.label) === k) ||
+    rev.find((n) => n.type === k)
+  );
+}
+
+function resolveEdge(d: Diagram, ref: unknown): DEdge | undefined {
+  const r = String(ref ?? "").trim();
+  const e = d.edges.find((x) => x.id === r);
+  if (e) return e;
+  if (d.lastRef) return d.edges.find((x) => x.id === d.lastRef);
+  return undefined;
+}
+
+/** Apply tool calls in order. Returns the new diagram and plain-English summaries. */
+export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Diagram; summary: string[] } {
+  let d: Diagram = structuredClone(start);
+  const summary: string[] = [];
+
+  for (const { name, input } of calls) {
+    switch (name) {
+      case "add_node": {
+        const model = input.model ? String(input.model) : null;
+        const type = asType(input.type, knownModelType(model) ?? "other");
+        const id = `n${d.seq}`;
+        d.nodes.push({ id, type, model, label: String(input.label ?? ""), notes: "", locked: false });
+        d.seq++;
+        d.lastRef = id;
+        summary.push(`Added ${model ?? "unknown-model"} ${type}.`);
+        break;
+      }
+      case "connect": {
+        const a = resolveNode(d, input.from);
+        const b = resolveNode(d, input.to);
+        if (!a || !b) {
+          summary.push(`Couldn't connect ${input.from} to ${input.to} (not found).`);
+          break;
+        }
+        const size = cleanSize(input.pipe_size_in);
+        const existing = d.edges.find((e) => e.source === a.id && e.target === b.id);
+        if (existing) {
+          if (size) existing.size = size;
+          d.lastRef = existing.id;
+        } else {
+          const id = `e${d.seq++}`;
+          d.edges.push({ id, source: a.id, target: b.id, size });
+          d.lastRef = id;
+        }
+        summary.push(`Connected ${nodeName(a)} to ${nodeName(b)}${size ? ` at ${size} in` : " (size unknown)"}.`);
+        break;
+      }
+      case "set_pipe_size": {
+        const e = resolveEdge(d, input.edge_id);
+        if (!e) {
+          summary.push("Couldn't find that line.");
+          break;
+        }
+        e.size = cleanSize(input.size);
+        d.lastRef = e.id;
+        const a = d.nodes.find((n) => n.id === e.source);
+        const b = d.nodes.find((n) => n.id === e.target);
+        summary.push(`Set ${a ? nodeName(a) : "?"} → ${b ? nodeName(b) : "?"} to ${formatSize(e.size)}.`);
+        break;
+      }
+      case "update_node": {
+        const n = resolveNode(d, input.id);
+        if (!n) {
+          summary.push(`Couldn't find ${input.id}.`);
+          break;
+        }
+        const f = (input.fields ?? {}) as Record<string, unknown>;
+        if ("model" in f) n.model = f.model ? String(f.model) : null;
+        if ("type" in f) n.type = asType(f.type, n.type);
+        if ("label" in f) n.label = String(f.label ?? "");
+        if ("notes" in f) n.notes = String(f.notes ?? "");
+        d.lastRef = n.id;
+        summary.push(`Updated ${nodeName(n)}.`);
+        break;
+      }
+      case "delete_node": {
+        const n = resolveNode(d, input.id);
+        if (!n) {
+          summary.push(`Couldn't find ${input.id}.`);
+          break;
+        }
+        d = removeNode(d, n.id);
+        summary.push(`Removed ${nodeName(n)}.`);
+        break;
+      }
+      case "delete_edge": {
+        const e = resolveEdge(d, input.id);
+        if (!e) {
+          summary.push("Couldn't find that line.");
+          break;
+        }
+        d.edges = d.edges.filter((x) => x.id !== e.id);
+        summary.push("Removed a line.");
+        break;
+      }
+      case "note_unknown": {
+        const text = String(input.text ?? "").trim();
+        if (text) {
+          d.questions.push({ id: `q${d.seq++}`, text });
+          summary.push(`Question: ${text}`);
+        }
+        break;
+      }
+      default:
+        summary.push(`Ignored unknown action ${name}.`);
+    }
+  }
+  return { diagram: d, summary };
+}
+
+export function removeNode(d: Diagram, id: string): Diagram {
+  return {
+    ...d,
+    nodes: d.nodes.filter((n) => n.id !== id),
+    edges: d.edges.filter((e) => e.source !== id && e.target !== id),
+    lastRef: d.lastRef === id ? null : d.lastRef,
+  };
+}
+
+/** Hardcoded demo operations (no AI needed). */
+export const SAMPLE_CALLS: ToolCall[] = [
+  { name: "add_node", input: { type: "compressor", model: "GX-5", label: "" } },
+  { name: "add_node", input: { type: "dryer", model: "FX31N", label: "" } },
+  { name: "add_node", input: { type: "filter", model: "DD50+", label: "" } },
+  { name: "add_node", input: { type: "receiver", model: "Receiver Tank", label: "" } },
+  { name: "connect", input: { from: "GX-5", to: "FX31N", pipe_size_in: "1" } },
+  { name: "connect", input: { from: "FX31N", to: "DD50+", pipe_size_in: null } },
+  { name: "connect", input: { from: "DD50+", to: "Receiver Tank", pipe_size_in: null } },
+];
