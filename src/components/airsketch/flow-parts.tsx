@@ -1,0 +1,92 @@
+import { useState } from "react";
+import {
+  BaseEdge,
+  EdgeLabelRenderer,
+  getSmoothStepPath,
+  Handle,
+  Position,
+  type EdgeProps,
+  type Node,
+  type NodeProps,
+  type Edge,
+} from "@xyflow/react";
+import { cn } from "@/lib/utils";
+import { modelImageFile } from "@/lib/airsketch/config";
+import { formatSize } from "@/lib/airsketch/apply";
+import type { DNode } from "@/lib/airsketch/types";
+import { EquipmentIcon, PlantIcon } from "./icons";
+
+export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
+export type PlantNodeT = Node<Record<string, never>, "plant">;
+export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean }, "pipe">;
+
+function EquipmentImage({ node }: { node: DNode }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = node.model ? `/equipment/${encodeURIComponent(modelImageFile(node.model))}` : null;
+  if (src && failed !== src) {
+    return <img src={src} alt="" className="h-14 w-14 object-contain" onError={() => setFailed(src)} draggable={false} />;
+  }
+  return <EquipmentIcon type={node.type} className="h-14 w-14 text-steel" />;
+}
+
+export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
+  const n = data.node;
+  const missing = !n.model;
+  return (
+    <div
+      className={cn(
+        "animate-node-pop flex w-36 flex-col items-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
+        missing ? "border-warning bg-warning-soft" : "border-border",
+        selected && "ring-2 ring-ring ring-offset-2",
+      )}
+    >
+      <Handle type="target" position={Position.Left} />
+      <EquipmentImage node={n} />
+      <div className="w-full truncate text-center font-mono text-sm font-semibold">
+        {n.model ?? <span className="italic text-muted-foreground">model?</span>}
+      </div>
+      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        {n.label ? `${n.label} · ` : ""}
+        {n.type}
+      </div>
+      {n.locked && <div className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
+      <Handle type="source" position={Position.Right} />
+    </div>
+  );
+}
+
+export function PlantNode() {
+  return (
+    <div className="flex w-28 flex-col items-center gap-1 rounded-md border-2 border-dashed border-steel/40 bg-muted px-2 py-3">
+      <Handle type="target" position={Position.Left} />
+      <PlantIcon className="h-10 w-10 text-steel" />
+      <div className="text-xs font-semibold uppercase tracking-wider text-steel">To plant</div>
+    </div>
+  );
+}
+
+export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
+  const [path, lx, ly] = getSmoothStepPath({ ...props, borderRadius: 10 });
+  const size = props.data?.size ?? null;
+  return (
+    <>
+      <BaseEdge path={path} markerEnd={props.markerEnd} style={props.data?.plant ? { strokeDasharray: "6 4" } : undefined} />
+      {!props.data?.plant && (
+        <EdgeLabelRenderer>
+          <div
+            className={cn(
+              "nodrag nopan pointer-events-auto absolute rounded border bg-card px-1.5 py-0.5 font-mono text-xs",
+              size ? "border-pipe/40 font-semibold text-pipe" : "italic text-muted-foreground",
+            )}
+            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }}
+          >
+            {formatSize(size)}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+}
+
+export const nodeTypes = { equipment: EquipmentNode, plant: PlantNode };
+export const edgeTypes = { pipe: PipeEdge };
