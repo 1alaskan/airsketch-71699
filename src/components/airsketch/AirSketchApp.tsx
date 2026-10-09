@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, sinks } from "@/lib/airsketch/layout";
-import { interpret } from "@/lib/airsketch/interpret.functions";
+import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
 import { emptyDiagram, type Diagram, type NodeType } from "@/lib/airsketch/types";
 import { useSpeech } from "@/hooks/use-speech";
@@ -151,7 +151,7 @@ function Editor() {
     setBusy((b) => b + 1);
     queue.current = queue.current.then(async () => {
       try {
-        const res = await interpretFn({ data: { utterance: utter, diagram: h.ref.current } });
+        const res: InterpretResult = await interpretFn({ data: { utterance: utter, diagram: h.ref.current } });
         if (!res.ok) throw new Error(res.error);
         if (res.calls.length === 0) {
           setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "nochange", summary: ["No change made"] } : e)));

@@ -48,7 +48,9 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
   let d: Diagram = structuredClone(start);
   const summary: string[] = [];
 
-  for (const { name, input } of calls) {
+  for (const call of calls) {
+    const name = call.name;
+    const input = call.input as any;
     switch (name) {
       case "add_node": {
         const model = input.model ? String(input.model) : null;
@@ -99,7 +101,7 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
           summary.push(`Couldn't find ${input.id}.`);
           break;
         }
-        const f = (input.fields ?? {}) as Record<string, unknown>;
+        const f = (input.fields ?? {}) as any;
         if ("model" in f) n.model = f.model ? String(f.model) : null;
         if ("type" in f) n.type = asType(f.type, n.type);
         if ("label" in f) n.label = String(f.label ?? "");
