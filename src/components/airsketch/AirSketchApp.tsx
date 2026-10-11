@@ -86,6 +86,7 @@ function Editor() {
   const eraseSel = useRef<string[]>([]);
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
+  const [addingFrom, setAddingFrom] = useState<string | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [text, setText] = useState("");
   const [edgeDialog, setEdgeDialog] = useState(false);
@@ -119,6 +120,7 @@ function Editor() {
       type: "equipment",
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n },
+      className: addingFrom === n.id ? "adding-from" : "",
     }));
     const sinkIds = sinks(diagram);
     if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
@@ -133,7 +135,7 @@ function Editor() {
       ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
     ];
     return { nodes, edges };
-  }, [diagram, color, nitrogenColor, sel]);
+  }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   useEffect(() => {
@@ -224,6 +226,7 @@ function Editor() {
       return d;
     });
     if (newId) {
+      setAddingFrom(null);
       setSel({ kind: "edge", id: newId });
       toast("Pipe added — set its size in the editor.");
     }
@@ -249,6 +252,12 @@ function Editor() {
     d.lastRef = id;
     h.commit(d);
     setSel({ kind: "node", id });
+  };
+  // "Add pipe": close the editor and reveal this machine's dots so the user can drag from one
+  const startAddPipe = (nodeId: string) => {
+    setSel(null);
+    setAddingFrom(nodeId);
+    toast("Drag from a blue dot to another machine.");
   };
 
   // save / load / export
@@ -340,7 +349,7 @@ function Editor() {
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
             onNodeClick={(_, n) => !eraseMode && n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
-            onPaneClick={() => setSel(null)}
+            onPaneClick={() => { setSel(null); setAddingFrom(null); }}
             selectionOnDrag={eraseMode}
             panOnDrag={!eraseMode}
             nodesDraggable={!eraseMode}
@@ -400,6 +409,7 @@ function Editor() {
                   onChange={(f) => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) Object.assign(n, f); d.lastRef = selNode.id; return d; })}
                   onDelete={() => { update((d) => removeNode(d, selNode.id)); setSel(null); }}
                   onUnlock={() => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) n.locked = false; return d; })}
+                  onAddPipe={() => startAddPipe(selNode.id)}
                 />
               )}
               {selEdge && (
@@ -502,11 +512,12 @@ function Editor() {
   );
 }
 
-function NodeEditor({ node, onChange, onDelete, onUnlock }: {
+function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe }: {
   node: Diagram["nodes"][number];
   onChange: (f: Partial<Diagram["nodes"][number]>) => void;
   onDelete: () => void;
   onUnlock: () => void;
+  onAddPipe: () => void;
 }) {
   const [model, setModel] = useState(node.model ?? "");
   const [notes, setNotes] = useState(node.notes);
@@ -547,6 +558,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock }: {
         <Label className="text-xs">Notes</Label>
         <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== node.notes && onChange({ notes })} />
       </div>
+      <Button size="sm" variant="outline" className="w-full" onClick={onAddPipe}><Plus /> Add pipe — drag to another machine</Button>
       <div className="flex justify-between gap-2">
         {node.locked ? <Button size="sm" variant="ghost" onClick={onUnlock}>Auto-position</Button> : <span />}
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
