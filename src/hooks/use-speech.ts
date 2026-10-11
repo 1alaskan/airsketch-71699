@@ -36,7 +36,7 @@ export function useSpeech(onUtterance: (text: string) => void) {
     }
   }, []);
 
-  const start = useCallback(() => {
+  const beginRecognition = useCallback(() => {
     const w = window as any;
     const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SR) return;
