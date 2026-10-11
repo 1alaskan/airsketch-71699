@@ -173,12 +173,12 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
 }
 
 export function removeNode(d: Diagram, id: string): Diagram {
-  return {
+  return renumber({
     ...d,
     nodes: d.nodes.filter((n) => n.id !== id),
     edges: d.edges.filter((e) => e.source !== id && e.target !== id),
     lastRef: d.lastRef === id ? null : d.lastRef,
-  };
+  });
 }
 
 /** Hardcoded demo operations (no AI needed). */
