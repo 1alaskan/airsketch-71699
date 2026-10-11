@@ -11,7 +11,7 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { cn } from "@/lib/utils";
-import { modelImageFile } from "@/lib/airsketch/config";
+import { modelImageUrl } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
 import type { DNode } from "@/lib/airsketch/types";
 import { EquipmentIcon, PlantIcon } from "./icons";
@@ -22,7 +22,7 @@ export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean }, "pipe">;
 
 function EquipmentImage({ node }: { node: DNode }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const src = node.model ? `/equipment/${encodeURIComponent(modelImageFile(node.model))}` : null;
+  const src = node.model ? modelImageUrl(node.model) : null;
   if (src && failed !== src) {
     return <img src={src} alt="" className="h-14 w-14 object-contain" onError={() => setFailed(src)} draggable={false} />;
   }

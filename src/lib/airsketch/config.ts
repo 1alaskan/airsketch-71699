@@ -30,6 +30,12 @@ export function modelImageFile(model: string): string {
   return model.replace(/\+/g, "plus").replace(/[^A-Za-z0-9\-_ ]/g, "") + ".png";
 }
 
+/** URL of the stock image for a model. Anything with "tank" in the name shares one tank photo. */
+export function modelImageUrl(model: string): string {
+  if (/tank/i.test(model)) return "/equipment/tank.png";
+  return `/equipment/${encodeURIComponent(modelImageFile(model))}`;
+}
+
 export function knownModelType(model: string | null | undefined): NodeType | undefined {
   if (!model) return undefined;
   const k = normalizeModel(model);
