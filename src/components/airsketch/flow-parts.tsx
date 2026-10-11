@@ -4,6 +4,7 @@ import {
   EdgeLabelRenderer,
   getSmoothStepPath,
   Handle,
+  NodeResizer,
   Position,
   type EdgeProps,
   type Node,
