@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, COL_W } from "@/lib/airsketch/layout";
+import { facingHandle, repairSplitJunctions } from "@/lib/airsketch/pipe-routing";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
 import { emptyDiagram, type Diagram, type NodeType, type ToolCall } from "@/lib/airsketch/types";
@@ -113,7 +114,15 @@ function Editor() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE);
-      if (raw) h.replace(normalizeDiagram({ ...emptyDiagram(), ...JSON.parse(raw) }));
+      if (raw) {
+        const saved = normalizeDiagram({ ...emptyDiagram(), ...JSON.parse(raw) });
+        const { pos } = computeLayout(saved);
+        const boxes = new Map(saved.nodes.map((n) => {
+          const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id) ?? { x: 0, y: 0 };
+          return [n.id, { ...p, w: n.w ?? 176, h: n.h ?? 168 }] as const;
+        }));
+        h.replace(repairSplitJunctions(saved, boxes));
+      }
     } catch { /* ignore */ }
     loaded.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -294,9 +303,16 @@ function Editor() {
       // replaced by two pipes through the dropped node, keeping the size.
       const e = hitId ? d.edges.find((x) => x.id === hitId) : undefined;
       if (e && e.source !== node.id && e.target !== node.id) {
+        const box = { ...node.position, w: node.measured?.width ?? node.width ?? 176, h: node.measured?.height ?? node.height ?? 168 };
+        const boxFor = (id: string) => {
+          const end = rf.getNode(id);
+          return end ? { ...end.position, w: end.measured?.width ?? end.width ?? 176, h: end.measured?.height ?? end.height ?? 168 } : box;
+        };
+        const input = facingHandle(box, boxFor(e.source), false);
+        const output = facingHandle(box, boxFor(e.target), true);
         d.edges = d.edges.filter((x) => x.id !== e.id);
-        d.edges.push({ id: `e${d.seq++}`, source: e.source, target: node.id, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: "t1", orthogonal: true });
-        d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: "s1", targetHandle: e.targetHandle ?? "t1", orthogonal: true });
+        d.edges.push({ id: `e${d.seq++}`, source: e.source, target: node.id, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: input, orthogonal: true });
+        d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: output, targetHandle: e.targetHandle ?? "t1", orthogonal: true });
         splitMsg = "Pipe split — the machine now sits in the line.";
       }
       return d;
