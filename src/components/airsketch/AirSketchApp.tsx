@@ -23,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
+import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, sinks } from "@/lib/airsketch/layout";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
@@ -73,9 +73,9 @@ function useHistory() {
   return { diagram: state.present, ref, commit, replace, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0 };
 }
 
-function pipeColor() {
+function pipeColor(token = "--pipe") {
   if (typeof window === "undefined") return "currentColor";
-  return getComputedStyle(document.documentElement).getPropertyValue("--pipe").trim() || "currentColor";
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || "currentColor";
 }
 
 function Editor() {
@@ -108,7 +108,8 @@ function Editor() {
   }, [diagram]);
 
   // React Flow nodes derived from the diagram
-  const color = useMemo(pipeColor, []);
+  const color = useMemo(() => pipeColor(), []);
+  const nitrogenColor = useMemo(() => pipeColor("--pipe-nitrogen"), []);
   const built = useMemo(() => {
     const { pos, plant } = computeLayout(diagram);
     const nodes: Node[] = diagram.nodes.map((n) => ({
@@ -120,12 +121,17 @@ function Editor() {
     const sinkIds = sinks(diagram);
     if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
+    const nitrogenSources = new Set(diagram.nodes.filter((n) => isNitrogenEquipment(`${n.model ?? ""} ${n.label} ${n.notes}`)).map((n) => n.id));
+    const pipeAppearance = (source: string) => {
+      const nitrogen = nitrogenSources.has(source);
+      return { nitrogen, className: nitrogen ? "nitrogen-pipe" : undefined, markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
+    };
     const edges: PipeEdgeT[] = [
-      ...diagram.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, type: "pipe" as const, data: { size: e.size }, markerEnd: marker, selected: sel?.kind === "edge" && sel.id === e.id })),
-      ...sinkIds.map((s) => ({ id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, data: { size: null, plant: true }, markerEnd: marker, selectable: false })),
+      ...diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); return { id: e.id, source: e.source, target: e.target, type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen }, selected: sel?.kind === "edge" && sel.id === e.id }; }),
+      ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
     ];
     return { nodes, edges };
-  }, [diagram, color, sel]);
+  }, [diagram, color, nitrogenColor, sel]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   useEffect(() => {
