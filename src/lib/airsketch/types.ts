@@ -20,9 +20,9 @@ export interface DNode {
   num?: number;
   x?: number;
   y?: number;
-  /** User-chosen card size (drag the corner handles); unset = default size. */
-  w?: number;
-  h?: number;
+  /** User-chosen card size (drag the corner handles); undefined = default size. */
+  w?: number | undefined;
+  h?: number | undefined;
 }
 
 export interface DEdge {
