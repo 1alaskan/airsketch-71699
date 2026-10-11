@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { cn } from "@/lib/utils";
 import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
-import { computeLayout, ROW_H, sinks } from "@/lib/airsketch/layout";
+import { computeLayout, COL_W } from "@/lib/airsketch/layout";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
 import { emptyDiagram, type Diagram, type NodeType, type ToolCall } from "@/lib/airsketch/types";
@@ -34,7 +34,6 @@ import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 
 const STORAGE = "airsketch:diagram:v1";
-const STORAGE_PLANT = "airsketch:plant:v1";
 
 // A pipe's source handle must be a source-type dot (and target likewise). When a
 // drag starts on an "in" dot or mirrors an existing pipe, swap the handle id to
@@ -97,7 +96,6 @@ function Editor() {
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
   const [addingFrom, setAddingFrom] = useState<string | null>(null);
-  const [plantPos, setPlantPos] = useState<{ x: number; y: number } | null>(null); // user-dragged "To plant" spot
   const [log, setLog] = useState<LogEntry[]>([]);
   const [text, setText] = useState("");
   const [edgeDialog, setEdgeDialog] = useState(false);
@@ -113,8 +111,6 @@ function Editor() {
     try {
       const raw = localStorage.getItem(STORAGE);
       if (raw) h.replace(normalizeDiagram({ ...emptyDiagram(), ...JSON.parse(raw) }));
-      const p = localStorage.getItem(STORAGE_PLANT);
-      if (p) setPlantPos(JSON.parse(p));
     } catch { /* ignore */ }
     loaded.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -122,14 +118,13 @@ function Editor() {
   useEffect(() => {
     if (!loaded.current) return;
     localStorage.setItem(STORAGE, JSON.stringify(diagram));
-    if (plantPos) localStorage.setItem(STORAGE_PLANT, JSON.stringify(plantPos));
-  }, [diagram, plantPos]);
+  }, [diagram]);
 
   // React Flow nodes derived from the diagram
   const color = useMemo(() => pipeColor(), []);
   const nitrogenColor = useMemo(() => pipeColor("--pipe-nitrogen"), []);
   const built = useMemo(() => {
-    const { pos, plant } = computeLayout(diagram);
+    const { pos } = computeLayout(diagram);
     const nodes: Node[] = diagram.nodes.map((n, i) => ({
       id: n.id,
       type: "equipment",
@@ -137,8 +132,6 @@ function Editor() {
       data: { node: n, num: n.num ?? i + 1 },
       className: addingFrom === n.id ? "adding-from" : "",
     }));
-    const sinkIds = sinks(diagram);
-    if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plantPos ?? plant, data: {}, draggable: !eraseMode, selectable: false });
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
     // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
     // tank with nitrogen going in) also outputs nitrogen, so its pipes stay green.
@@ -155,12 +148,9 @@ function Editor() {
       const nitrogen = nitrogenSources.has(source);
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
     };
-    const edges: PipeEdgeT[] = [
-      ...diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source); const offset = rev && parseInt(e.id.slice(1), 10) > parseInt(rev.id.slice(1), 10) ? 28 : 0; return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: toTargetHandle(e.targetHandle ?? "t1"), type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; }),
-      ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
-    ];
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source); const offset = rev && parseInt(e.id.slice(1), 10) > parseInt(rev.id.slice(1), 10) ? 28 : 0; return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: toTargetHandle(e.targetHandle ?? "t1"), type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
-  }, [diagram, color, nitrogenColor, sel, addingFrom, plantPos, eraseMode]);
+  }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   useEffect(() => {
@@ -225,10 +215,6 @@ function Editor() {
   const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
-    if (node.id === "__plant") {
-      setPlantPos({ x: node.position.x, y: node.position.y });
-      return;
-    }
     update((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
       if (n) Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
@@ -245,7 +231,7 @@ function Editor() {
       from && from.nodeId === raw.target && from.nodeId !== raw.source
         ? { source: raw.target, sourceHandle: raw.targetHandle, target: raw.source, targetHandle: raw.sourceHandle }
         : raw;
-    if (!c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
+    if (!c.source || !c.target || c.source === c.target) return;
     let newId = "";
     update((d) => {
       if (!d.edges.some((e) => e.source === c.source && e.target === c.target)) {
@@ -273,7 +259,7 @@ function Editor() {
     }
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
-    if (old.id.startsWith("__") || !c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
+    if (old.id.startsWith("__") || !c.source || !c.target || c.source === c.target) return;
     update((d) => {
       const e = d.edges.find((x) => x.id === old.id);
       if (e)
@@ -286,12 +272,18 @@ function Editor() {
       return d;
     });
   };
-  const addNode = () => {
+  const addNode = (type: NodeType = "other", label = "") => {
     const d = structuredClone(h.ref.current);
     const id = `n${d.seq++}`;
-    // stand alone: no pipes, dropped next to the "To plant" factory, pinned so it never joins the flow line
-    const { plant } = computeLayout(d);
-    d.nodes.push({ id, type: "other", model: null, label: "", notes: "", locked: true, x: plant.x, y: plant.y + ROW_H });
+    // stand alone: no pipes, dropped just right of the flow line, pinned so it never joins it
+    const { pos } = computeLayout(d);
+    let maxX = 0;
+    let maxY = 0;
+    for (const n of d.nodes) {
+      const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id);
+      if (p) { maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
+    }
+    d.nodes.push({ id, type, model: null, label, notes: "", locked: true, x: maxX + COL_W, y: maxY });
     d.lastRef = id;
     h.commit(d);
     setSel({ kind: "node", id });
@@ -392,7 +384,7 @@ function Editor() {
             connectionMode={ConnectionMode.Loose}
             connectionRadius={40}
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
-            onNodeClick={(_, n) => !eraseMode && n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
+            onNodeClick={(_, n) => !eraseMode && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={() => { setSel(null); setAddingFrom(null); }}
             selectionOnDrag={eraseMode}
@@ -431,7 +423,8 @@ function Editor() {
           </ReactFlow>
 
           <div className="absolute left-3 top-3 flex gap-2">
-            <Button size="sm" variant="secondary" className="shadow-sm" onClick={addNode}><Plus /> Node</Button>
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Node</Button>
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode("customer", "To customer")}><Plus /> Customer</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
             <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => setEraseMode((v) => !v)} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}

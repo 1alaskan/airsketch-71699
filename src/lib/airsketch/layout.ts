@@ -9,12 +9,13 @@ const BASE: Record<NodeType, number> = {
   other: 2,
   nitrogen: 3,
   receiver: 4,
+  customer: 5,
 };
 
 export const COL_W = 320;
 export const ROW_H = 210;
 
-/** Left-to-right auto layout. Returns positions for every node plus the "To plant" node. */
+/** Left-to-right auto layout. Returns positions for every node. */
 export function computeLayout(d: Diagram) {
   const col = new Map<string, number>();
   // Locked (manually placed) nodes keep their position and never affect the auto layout.
@@ -52,14 +53,5 @@ export function computeLayout(d: Diagram) {
       pos.set(id, { x: c * COL_W, y: offset + r * ROW_H });
     });
   });
-  const plant = { x: columns.length * COL_W, y: ((maxRows - 1) * ROW_H) / 2 + 20 };
-  return { pos, plant };
-}
-
-/** Nodes with no outgoing edge that should feed "To plant". */
-export function sinks(d: Diagram): string[] {
-  if (d.edges.length === 0) return [];
-  const hasOut = new Set(d.edges.map((e) => e.source));
-  const connected = new Set(d.edges.flatMap((e) => [e.source, e.target]));
-  return d.nodes.filter((n) => connected.has(n.id) && !hasOut.has(n.id) && n.type !== "drain").map((n) => n.id);
+  return { pos };
 }
