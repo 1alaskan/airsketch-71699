@@ -713,6 +713,11 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
         </div>
       </div>
       <div className="space-y-1">
+        <Label className="text-xs">Notes</Label>
+        <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== node.notes && onChange({ notes })} />
+      </div>
+      <div className="space-y-1">
+
         <div className="flex items-center justify-between">
           <Label className="text-xs">Size</Label>
           <span className="font-mono text-xs text-muted-foreground">
