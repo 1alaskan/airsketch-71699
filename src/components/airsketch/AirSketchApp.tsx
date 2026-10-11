@@ -46,6 +46,13 @@ const toSourceHandle = (h: string | null | undefined) => {
   const side = m[1] ?? "s";
   return (SOURCE_AT[side] ?? side) + (m[2] ?? "1");
 };
+const TARGET_AT: Record<string, string> = { ls: "t", s: "rt", st: "tt", sb: "tb" };
+const toTargetHandle = (h: string | null | undefined) => {
+  const m = /^([a-z]+)(\d)$/.exec(h ?? "");
+  if (!m) return "t1";
+  const side = m[1] ?? "t";
+  return (TARGET_AT[side] ?? side) + (m[2] ?? "1");
+};
 
 interface LogEntry {
   id: number;
@@ -142,7 +149,7 @@ function Editor() {
       type: "equipment",
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n, num: n.num ?? i + 1 },
-      className: addingFrom === n.id ? "adding-from" : "",
+      className: cn(addingFrom === n.id && "adding-from", sel?.kind === "edge" && diagram.edges.some((e) => e.id === sel.id && (e.source === n.id || e.target === n.id)) && "pipe-end-edit"),
       ...(n.w ? { width: n.w, ...(n.h ? { height: n.h } : {}) } : {}),
     }));
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
@@ -174,7 +181,7 @@ function Editor() {
       const k = keyOf(e);
       return diagram.edges.filter((r) => keyOf(r) === k && !r.straight).findIndex((r) => r.id === e.id) * 24;
     };
-    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id }; });
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: toTargetHandle(e.targetHandle), type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
@@ -341,7 +348,7 @@ function Editor() {
         target: c.target!,
         size: null,
         sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
-        targetHandle: c.targetHandle ?? "t1",
+           targetHandle: toTargetHandle(c.targetHandle),
       });
       d.lastRef = newId;
       return d;
@@ -351,6 +358,7 @@ function Editor() {
     toast("Pipe added — set its size in the editor.");
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
+    dragFrom.current = null;
     if (old.id.startsWith("__") || !c.source || !c.target || c.source === c.target) return;
     update((d) => {
       const e = d.edges.find((x) => x.id === old.id);
@@ -359,7 +367,7 @@ function Editor() {
           source: c.source,
           target: c.target,
           sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
-          targetHandle: c.targetHandle ?? "t1",
+          targetHandle: toTargetHandle(c.targetHandle),
           straight: undefined,
         });
       return d;
@@ -498,6 +506,10 @@ function Editor() {
             onConnectStart={(_, p) => { dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
             onConnect={onConnect}
             onReconnect={onReconnect}
+            onReconnectEnd={() => { dragFrom.current = null; }}
+            edgesReconnectable={!eraseMode}
+            elevateEdgesOnSelect
+            reconnectRadius={8}
             connectionMode={ConnectionMode.Loose}
             connectionRadius={40}
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
