@@ -65,12 +65,13 @@ function EquipmentImage({ node }: { node: DNode }) {
 
 export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
   const n = data.node;
-  const missing = !n.model;
+  const isCustomer = n.type === "customer";
+  const missing = !n.model && !isCustomer;
   return (
     <div
       className={cn(
         "animate-node-pop relative flex w-44 flex-col items-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
-        missing ? "border-warning bg-warning-soft" : "border-border",
+        isCustomer ? "border-dashed border-steel/40 bg-muted" : missing ? "border-warning bg-warning-soft" : "border-border",
         selected && "ring-2 ring-ring ring-offset-2",
       )}
     >
@@ -80,25 +81,15 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
           {data.num}
         </div>
       )}
-      <EquipmentImage node={n} />
+      {isCustomer ? <PlantIcon className="h-28 w-28 text-steel" /> : <EquipmentImage node={n} />}
       <div className="w-full truncate text-center font-mono text-sm font-semibold">
-        {n.model ?? <span className="italic text-muted-foreground">model?</span>}
+        {n.model ?? (isCustomer ? (n.label || "To customer") : <span className="italic text-muted-foreground">model?</span>)}
       </div>
       <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        {n.label ? `${n.label} · ` : ""}
-        {n.type}
+        {isCustomer ? "customer" : n.label ? `${n.label} · ` : ""}
+        {!isCustomer && n.type}
       </div>
       {n.locked && <div className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
-    </div>
-  );
-}
-
-export function PlantNode() {
-  return (
-    <div className="flex w-28 cursor-grab flex-col items-center gap-1 rounded-md border-2 border-dashed border-steel/40 bg-muted px-2 py-3 active:cursor-grabbing">
-      <SideHandles />
-      <PlantIcon className="h-10 w-10 text-steel" />
-      <div className="text-xs font-semibold uppercase tracking-wider text-steel">To plant</div>
     </div>
   );
 }
@@ -109,8 +100,8 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   const size = props.data?.size ?? null;
   return (
     <>
-      <BaseEdge path={path} {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})} style={props.data?.plant ? { strokeDasharray: "6 4" } : undefined} />
-      {!props.data?.plant && (
+      <BaseEdge path={path} {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})} />
+      {(
         <EdgeLabelRenderer>
           <div
             className={cn(
@@ -127,5 +118,5 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   );
 }
 
-export const nodeTypes = { equipment: EquipmentNode, plant: PlantNode };
+export const nodeTypes = { equipment: EquipmentNode };
 export const edgeTypes = { pipe: PipeEdge };
