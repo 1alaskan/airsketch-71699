@@ -47,7 +47,7 @@ function SideHandles() {
 
 export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
 export type PlantNodeT = Node<Record<string, never>, "plant">;
-export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean; offset?: number }, "pipe">;
 
 function EquipmentImage({ node }: { node: DNode }) {
   const [failed, setFailed] = useState<string | null>(null);
