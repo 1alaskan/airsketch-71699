@@ -30,7 +30,7 @@ export interface DEdge {
   source: string;
   target: string;
   size: string | null;
-  sourceHandle?: string;
+  sourceHandle?: string | undefined;
   targetHandle?: string;
 }
 
