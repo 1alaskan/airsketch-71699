@@ -175,6 +175,8 @@ function Editor() {
       return built.nodes.map((n) => ({ ...n, selected: selected.has(n.id) }));
     });
   }, [built.nodes]);
+  // manual edits
+  const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onNodesChange = useCallback(
     (c: NodeChange[]) => {
       setRfNodes((n) => applyNodeChanges(c, n));
@@ -246,7 +248,6 @@ function Editor() {
   };
 
   // manual edits
-  const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
     // Find the pipe actually touched: measure each rendered pipe path against
