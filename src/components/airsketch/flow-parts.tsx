@@ -27,7 +27,13 @@ function SideHandles() {
         <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
       ))}
       {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`ls${i}`} id={`ls${i}`} type="source" position={Position.Left} style={{ top }} />
+      ))}
+      {HANDLE_SPOTS.map((top, i) => (
         <Handle key={`s${i}`} id={`s${i}`} type="source" position={Position.Right} style={{ top }} />
+      ))}
+      {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`rt${i}`} id={`rt${i}`} type="target" position={Position.Right} style={{ top }} />
       ))}
       {HANDLE_SPOTS.map((left, i) => (
         <Handle key={`tt${i}`} id={`tt${i}`} type="target" position={Position.Top} style={{ left }} />
