@@ -165,7 +165,7 @@ function Editor() {
       const k = keyOf(e);
       return diagram.edges.filter((r) => keyOf(r) === k && !r.straight).findIndex((r) => r.id === e.id) * 24;
     };
-    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight }, selected: sel?.kind === "edge" && sel.id === e.id }; });
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
@@ -263,10 +263,12 @@ function Editor() {
         const id = el.getAttribute("data-id");
         const path = el.querySelector<SVGPathElement>(".react-flow__edge-path");
         if (!id || !path) continue;
+        const matrix = path.getScreenCTM();
+        if (!matrix) continue;
         const len = path.getTotalLength();
         for (let i = 0; i <= 60; i++) {
           const pt = path.getPointAtLength((len * i) / 60);
-          const sp = pt.matrixTransform(path.getScreenCTM()!);
+          const sp = pt.matrixTransform(matrix);
           const dx = Math.max(rect.left - sp.x, 0, sp.x - rect.right);
           const dy = Math.max(rect.top - sp.y, 0, sp.y - rect.bottom);
           const boxDist = Math.hypot(dx, dy);
@@ -293,8 +295,8 @@ function Editor() {
       const e = hitId ? d.edges.find((x) => x.id === hitId) : undefined;
       if (e && e.source !== node.id && e.target !== node.id) {
         d.edges = d.edges.filter((x) => x.id !== e.id);
-        d.edges.push({ id: `e${d.seq++}`, source: e.source, target: node.id, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: "t1" });
-        d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: "s1", targetHandle: e.targetHandle ?? "t1" });
+        d.edges.push({ id: `e${d.seq++}`, source: e.source, target: node.id, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: "t1", orthogonal: true });
+        d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: "s1", targetHandle: e.targetHandle ?? "t1", orthogonal: true });
         splitMsg = "Pipe split — the machine now sits in the line.";
       }
       return d;
