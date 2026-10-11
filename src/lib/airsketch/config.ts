@@ -1,4 +1,6 @@
 // AirSketch configuration. Edit KNOWN_MODELS to add equipment models.
+// Two rule lists live here: PHOTO_RULES (which photo each piece of equipment
+// shows) and SYSTEM_RULES (how the AI turns your words into diagram changes).
 import type { NodeType } from "./types";
 
 export interface KnownModel {
@@ -32,43 +34,90 @@ export function modelImageFile(model: string): string {
 }
 
 /** Shared nitrogen identification for equipment photos and outgoing pipe styling. */
+const NITROGEN_MATCH = /\bnitro|\bnitogran\b|\bnitogen\b|\bn2\b/i;
+
 export function isNitrogenEquipment(text: string): boolean {
-  return /\bnitro|\bnitogran\b|\bnitogen\b|\bn2\b/i.test(text);
+  return NITROGEN_MATCH.test(text);
+}
+
+export interface PhotoRule {
+  /** Plain-language wording of the rule. */
+  rule: string;
+  /** What the equipment must be described as for this photo to be used. */
+  match: RegExp;
+  /** The photo used, under /public/equipment. */
+  image: string;
+  /** "text" checks model, label, notes and type; "model" checks the model name only. */
+  where?: "text" | "model";
 }
 
 /**
- * URL of the stock image for a piece of equipment.
- * Shared photos win over per-model files, checked in this order:
- * - "tank mounted" (model, label, notes or type) uses the compressor-on-tank photo
- * - anything with "needle valve" (any spelling) uses the needle valve photo
- * - anything with "nitrogen"/"nitro"/"N2" (a nitrogen generator) uses the G compressor photo
- * - anything with "QDT" (a QDT filter) uses the QDT filter photo
- * - anything with "filter" uses one filter photo
- * - anything with "desiccant" (any spelling) uses the twin-tower desiccant dryer photo
- * - anything else with "dryer" (e.g. "refrigerated dryer", or type dryer) uses one dryer photo
- * - anything with "tank" (model, label, notes or type, e.g. "wet tank") uses one tank photo
- * - anything with a G-series model code (G11, GX-5, G-11, G-series) uses one G compressor photo
- * `extra` carries the node's label and notes and `type` its equipment type, so spoken details like
- * "tank mounted" and plain categories like "filter" both pick the right photo.
+ * Which stock photo each piece of equipment shows, checked top to bottom; the
+ * first match wins. That is why "G11 tank mounted" stops at the first rule and
+ * never reaches the G-series one, and why "wet tank" reaches the tank rule even
+ * though it has no model number of its own.
+ */
+export const PHOTO_RULES: PhotoRule[] = [
+  {
+    rule: "Anything tank mounted (a compressor sitting on a receiver) uses the compressor-on-tank photo.",
+    match: /tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i,
+    image: "/equipment/tank-mounted.png",
+  },
+  {
+    rule: "Anything needle valve, however a voice transcript spells it, uses the needle valve photo.",
+    match: /\b(?:needle|needel|neeldle|nedle|needl|nidle|neadle)[\s\-]*valv/i,
+    image: "/equipment/needle-valve.png",
+  },
+  {
+    rule: "Anything nitrogen (nitrogen generator, nitro gen, N2 generator) uses the G compressor photo.",
+    match: NITROGEN_MATCH,
+    image: "/equipment/g.png",
+  },
+  {
+    rule: "Anything QDT (QDT, Q D T, QDT12) uses the QDT filter photo, not the general filter one.",
+    match: /q[\s.\-_]*d[\s.\-_]*t/i,
+    image: "/equipment/qdt.png",
+  },
+  {
+    rule: "Anything filter uses the general filter photo.",
+    match: /filter/i,
+    image: "/equipment/filter.png",
+  },
+  {
+    rule: "Anything desiccant dryer, however spelled, uses the twin-tower photo.",
+    match: /d[ei]ss?i?c*c?ant/i,
+    image: "/equipment/desiccant.png",
+  },
+  {
+    rule: "Anything dryer (e.g. refrigerated dryer, FX31N) uses the dryer photo.",
+    match: /dryer/i,
+    image: "/equipment/dryer.png",
+  },
+  {
+    rule: "Anything with tank in the description (receiver tank, wet tank) uses the tank photo.",
+    match: /tank/i,
+    image: "/equipment/tank.png",
+  },
+  {
+    rule: "Anything with a G-series model code (G11, GX-5, G-11, G-series) uses the G compressor photo.",
+    match: /(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d|\bG[ -]?series\b/i,
+    image: "/equipment/g.png",
+    where: "model",
+  },
+];
+
+/**
+ * URL of the stock image for a piece of equipment: the first PHOTO_RULES match,
+ * otherwise a per-model file like /equipment/GX-5.png, otherwise "" so the card
+ * falls back to a drawn icon.
+ * `extra` carries the node's label and notes and `type` its equipment type, so
+ * spoken details like "tank mounted" and plain categories like "filter" count.
  */
 export function modelImageUrl(model: string, extra = "", type = ""): string {
   const text = `${model} ${extra} ${type}`;
-  if (/tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i.test(text))
-    return "/equipment/tank-mounted.png";
-  // "needle valve" and the misspellings/mishearings a transcript produces for it.
-  if (/\b(?:needle|needel|neeldle|nedle|needl|nidle|neadle)[\s\-]*valv/i.test(text))
-    return "/equipment/needle-valve.png";
-  // "nitrogen generator", "nitro gen", "N2 generator" and mishearings of them.
-  if (isNitrogenEquipment(text)) return "/equipment/g.png";
-  // "QDT", "Q D T", "Q.D.T." and QDT sizes like "QDT12" — its own photo, not the generic filter one.
-  if (/q[\s.\-_]*d[\s.\-_]*t/i.test(text)) return "/equipment/qdt.png";
-  if (/filter/i.test(text)) return "/equipment/filter.png";
-  // Tolerates "dessicant"/"desicant"/"desscant" spellings and mishearings.
-  if (/d[ei]ss?i?c*c?ant/i.test(text)) return "/equipment/desiccant.png";
-  if (/dryer/i.test(text)) return "/equipment/dryer.png";
-  if (/tank/i.test(text)) return "/equipment/tank.png";
-  if (/(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d/i.test(model) || /\bG[ -]?series\b/i.test(model))
-    return "/equipment/g.png";
+  for (const r of PHOTO_RULES) {
+    if (r.match.test(r.where === "model" ? model : text)) return r.image;
+  }
   if (!model.trim()) return "";
   return `/equipment/${encodeURIComponent(modelImageFile(model))}`;
 }
@@ -86,8 +135,7 @@ export function normalizeModel(s: string): string {
 /**
  * The rules AirSketch follows when turning your words into diagram changes.
  * Each item is one rule. The wording is kept exactly as originally specified.
- * (Which stock photo each piece of equipment gets is a separate list of checks
- * in modelImageUrl above.)
+ * (Which stock photo each piece of equipment gets is the PHOTO_RULES list above.)
  */
 const SYSTEM_RULES = [
   "You edit a compressed air flow diagram from spoken or typed descriptions.",
@@ -103,4 +151,3 @@ const SYSTEM_RULES = [
 ];
 
 export const SYSTEM_PROMPT = SYSTEM_RULES.join(" ");
-
