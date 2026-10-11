@@ -33,15 +33,18 @@ export function modelImageFile(model: string): string {
 /**
  * URL of the stock image for a piece of equipment.
  * Shared photos win over per-model files, checked in this order:
- * - "tank mounted" (model, label or notes) uses the compressor-on-tank photo
+ * - "tank mounted" (model, label, notes or type) uses the compressor-on-tank photo
+ * - anything with "filter" uses one filter photo
  * - anything with "tank" in the model uses one tank photo
  * - anything with a G-series model code (G11, GX-5, G-11, G-series) uses one G compressor photo
- * `extra` carries the node's label and notes so spoken details like "tank mounted" still count.
+ * `extra` carries the node's label and notes and `type` its equipment type, so spoken details like
+ * "tank mounted" and plain categories like "filter" both pick the right photo.
  */
-export function modelImageUrl(model: string, extra = ""): string {
-  const text = `${model} ${extra}`;
+export function modelImageUrl(model: string, extra = "", type = ""): string {
+  const text = `${model} ${extra} ${type}`;
   if (/tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i.test(text))
     return "/equipment/tank-mounted.png";
+  if (/filter/i.test(text)) return "/equipment/filter.png";
   if (/tank/i.test(model)) return "/equipment/tank.png";
   if (/(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d/i.test(model) || /\bG[ -]?series\b/i.test(model))
     return "/equipment/g.png";
