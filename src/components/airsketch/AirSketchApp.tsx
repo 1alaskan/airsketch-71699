@@ -134,7 +134,7 @@ function Editor() {
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n, num: n.num ?? i + 1 },
       className: addingFrom === n.id ? "adding-from" : "",
-      ...(n.w ? { width: n.w, height: n.h } : {}),
+      ...(n.w ? { width: n.w, ...(n.h ? { height: n.h } : {}) } : {}),
     }));
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
     // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
@@ -715,6 +715,19 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
       <div className="space-y-1">
         <Label className="text-xs">Notes</Label>
         <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== node.notes && onChange({ notes })} />
+      </div>
+      <div className="space-y-1">
+
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">Size</Label>
+          <span className="font-mono text-xs text-muted-foreground">
+            {node.w ? `${Math.round(node.w)} × ${Math.round(node.h ?? 0)} px` : "Default"}
+          </span>
+        </div>
+        <Button size="sm" variant="outline" className="w-full" disabled={!node.w}
+          onClick={() => onChange({ w: undefined, h: undefined })}>
+          <RotateCcw /> Reset size
+        </Button>
       </div>
       <Button size="sm" variant="outline" className="w-full" onClick={onAddPipe}><Plus /> Add pipe — drag to another machine</Button>
       <div className="flex justify-between gap-2">
