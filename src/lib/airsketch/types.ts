@@ -31,7 +31,7 @@ export interface DEdge {
   target: string;
   size: string | null;
   sourceHandle?: string | undefined;
-  targetHandle?: string;
+  targetHandle?: string | undefined;
 }
 
 export interface Question {
