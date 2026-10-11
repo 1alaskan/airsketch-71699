@@ -38,7 +38,9 @@ export function computeLayout(d: Diagram) {
   const remap = new Map(used.map((c, i) => [c, i]));
   const columns: string[][] = [];
   d.nodes.forEach((n) => {
-    const c = remap.get(col.get(n.id)!)!;
+    const cc = col.get(n.id);
+    if (cc === undefined) return;
+    const c = remap.get(cc)!;
     (columns[c] ||= []).push(n.id);
   });
   const pos = new Map<string, { x: number; y: number }>();
