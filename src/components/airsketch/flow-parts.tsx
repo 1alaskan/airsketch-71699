@@ -19,6 +19,32 @@ import { EquipmentIcon, PlantIcon } from "./icons";
 // three connection dots per side, at 20% / 50% / 80% of the card height
 export const HANDLE_SPOTS = ["20%", "50%", "80%"] as const;
 
+/** Connection dots on all four sides so pipes can run in any direction. */
+function SideHandles() {
+  return (
+    <>
+      {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
+      ))}
+      {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`s${i}`} id={`s${i}`} type="source" position={Position.Right} style={{ top }} />
+      ))}
+      {HANDLE_SPOTS.map((left, i) => (
+        <Handle key={`tt${i}`} id={`tt${i}`} type="target" position={Position.Top} style={{ left }} />
+      ))}
+      {HANDLE_SPOTS.map((left, i) => (
+        <Handle key={`st${i}`} id={`st${i}`} type="source" position={Position.Top} style={{ left }} />
+      ))}
+      {HANDLE_SPOTS.map((left, i) => (
+        <Handle key={`tb${i}`} id={`tb${i}`} type="target" position={Position.Bottom} style={{ left }} />
+      ))}
+      {HANDLE_SPOTS.map((left, i) => (
+        <Handle key={`sb${i}`} id={`sb${i}`} type="source" position={Position.Bottom} style={{ left }} />
+      ))}
+    </>
+  );
+}
+
 export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
 export type PlantNodeT = Node<Record<string, never>, "plant">;
 export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean }, "pipe">;
@@ -43,9 +69,7 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
         selected && "ring-2 ring-ring ring-offset-2",
       )}
     >
-      {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
-      ))}
+      <SideHandles />
       <EquipmentImage node={n} />
       <div className="w-full truncate text-center font-mono text-sm font-semibold">
         {n.model ?? <span className="italic text-muted-foreground">model?</span>}
@@ -55,9 +79,6 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
         {n.type}
       </div>
       {n.locked && <div className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
-      {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`s${i}`} id={`s${i}`} type="source" position={Position.Right} style={{ top }} />
-      ))}
     </div>
   );
 }
@@ -65,9 +86,7 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
 export function PlantNode() {
   return (
     <div className="flex w-28 flex-col items-center gap-1 rounded-md border-2 border-dashed border-steel/40 bg-muted px-2 py-3">
-      {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
-      ))}
+      <SideHandles />
       <PlantIcon className="h-10 w-10 text-steel" />
       <div className="text-xs font-semibold uppercase tracking-wider text-steel">To plant</div>
     </div>
