@@ -10,6 +10,11 @@ describe("straightened pipes", () => {
     const path = straightPipeRoute(reverse ? b : a, reverse ? a : b, obstacles)[0];
     expect(path).not.toBe("");
     const points = [...path.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m): [number, number] => [Number(m[1]), Number(m[2])]);
+    const first = points[0], next = points[1], last = points.at(-1), penultimate = points.at(-2);
+    expect(first?.[1]).toBe(next?.[1]);
+    expect(last?.[1]).toBe(penultimate?.[1]);
+    expect(Math.abs((last?.[0] ?? 0) - (penultimate?.[0] ?? 0))).toBeGreaterThanOrEqual(28);
+    expect(reverse ? (last?.[0] ?? 0) < (penultimate?.[0] ?? 0) : (last?.[0] ?? 0) > (penultimate?.[0] ?? 0)).toBe(true);
     points.slice(1).forEach((p, i) => {
       const before = points[i];
       if (!before) throw new Error("Missing segment");
