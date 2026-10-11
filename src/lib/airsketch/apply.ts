@@ -82,7 +82,7 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
         const label = String(input.label ?? "");
         const notes = String(input.notes ?? "");
         const id = `n${d.seq}`;
-        d.nodes.push({ id, type, model: tankModel({ type, model, label, notes }), label, notes, locked: false });
+        d.nodes.push({ id, type, model: tankModel({ type, model, label, notes }), label, notes, locked: false, num: d.nodes.length + 1 });
         d.seq++;
         d.lastRef = id;
         summary.push(`Added ${model ?? "unknown-model"} ${type}.`);
