@@ -206,10 +206,26 @@ function Editor() {
     });
   };
   const onConnect = (c: Connection) => {
-    if (!c.source || !c.target || c.target === "__plant") return;
+    if (!c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
+    let newId = "";
     update((d) => {
-      if (!d.edges.some((e) => e.source === c.source && e.target === c.target))
-        d.edges.push({ id: `e${d.seq++}`, source: c.source!, target: c.target!, size: null });
+      if (!d.edges.some((e) => e.source === c.source && e.target === c.target)) {
+        newId = `e${d.seq++}`;
+        d.edges.push({ id: newId, source: c.source!, target: c.target!, size: null });
+        d.lastRef = newId;
+      }
+      return d;
+    });
+    if (newId) {
+      setSel({ kind: "edge", id: newId });
+      toast("Pipe added — set its size in the editor.");
+    }
+  };
+  const onReconnect = (old: { id: string }, c: Connection) => {
+    if (old.id.startsWith("__") || !c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
+    update((d) => {
+      const e = d.edges.find((x) => x.id === old.id);
+      if (e) Object.assign(e, { source: c.source, target: c.target });
       return d;
     });
   };
@@ -306,6 +322,9 @@ function Editor() {
             onNodeDragStart={() => setDragging(true)}
             onNodeDragStop={onDragStop}
             onConnect={onConnect}
+            onReconnect={onReconnect}
+            connectionRadius={40}
+            connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
             onNodeClick={(_, n) => !eraseMode && n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={() => setSel(null)}
