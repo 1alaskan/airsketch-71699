@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
-import { applyToolCalls, formatSize, nodeName, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
+import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, sinks } from "@/lib/airsketch/layout";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
@@ -100,7 +100,7 @@ function Editor() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE);
-      if (raw) h.replace({ ...emptyDiagram(), ...JSON.parse(raw) });
+      if (raw) h.replace(normalizeDiagram({ ...emptyDiagram(), ...JSON.parse(raw) }));
     } catch { /* ignore */ }
     loaded.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -234,7 +234,7 @@ function Editor() {
     try {
       const data = JSON.parse(await f.text());
       if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error("Not an AirSketch file");
-      h.commit({ ...emptyDiagram(), ...data });
+      h.commit(normalizeDiagram({ ...emptyDiagram(), ...data }));
       toast.success("Diagram loaded");
     } catch (e) {
       toast.error("Couldn't load file", { description: e instanceof Error ? e.message : undefined });

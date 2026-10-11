@@ -15,10 +15,21 @@ export const KNOWN_MODELS: KnownModel[] = [
   { model: "DD50+", type: "filter" },
   { model: "QDT", type: "filter" },
   { model: "WSD-25", type: "separator" },
-  { model: "Receiver Tank", type: "receiver" },
+  { model: "Tank", type: "receiver" },
 ];
 
 export const NODE_TYPES: NodeType[] = ["compressor", "separator", "filter", "dryer", "receiver", "drain", "other"];
+
+/** Every tank — wet, dry or receiver — is simply modelled as "Tank". */
+export const TANK_MODEL = "Tank";
+
+/** "Tank mounted" describes a compressor standing on a tank, not a tank itself. */
+const TANK_MOUNTED = /tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i;
+
+/** True when a description makes the item a tank; a receiver is always one. */
+export function isTankText(text: string): boolean {
+  return !TANK_MOUNTED.test(text) && /\btank\b|\breceiv/i.test(text);
+}
 
 /** Image file under /public/equipment for a model, e.g. "DD50+" -> "DD50plus.png". */
 export function modelImageFile(model: string): string {
@@ -141,6 +152,7 @@ const SYSTEM_RULES = [
   "Default air flow order is compressor, separator/filter, dryer, filters, receiver, plant, but always follow what the user says.",
   "The compressor should run into a wet tank first, unless it is a full feature machine. When a compressor feeds a dryer, filter, or plant and no wet tank exists yet, add a wet tank node (type receiver, label 'Wet tank') between the compressor and that equipment; do not do this for a full feature compressor (integrated dryer).",
   "The next tank after a wet tank is a dry tank: when a wet tank exists, label the downstream receiver tank 'Dry tank'.",
+  "Any tank's model is just 'Tank' — never 'Receiver Tank'. When you add or rename a tank (wet tank, dry tank, receiver), set its model to exactly 'Tank'.",
   "Never invent model numbers, specs, or pipe sizes.",
   "If something is unclear, call note_unknown.",
   "Speech transcripts contain errors; correct obvious mishearings and snap model names to the known list (e.g. 'GX five' becomes GX-5, 'G eleven' becomes G11, 'F X thirty one N' becomes FX31N, 'D D fifty plus' becomes DD50+, 'W S D twenty five' becomes WSD-25).",
