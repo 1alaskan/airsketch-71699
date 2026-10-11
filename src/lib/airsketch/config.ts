@@ -140,6 +140,7 @@ const SYSTEM_RULES = [
   "Reference existing nodes by id or model; never duplicate an existing node.",
   "Default air flow order is compressor, separator/filter, dryer, filters, receiver, plant, but always follow what the user says.",
   "The compressor should run into a wet tank first, unless it is a full feature machine. When a compressor feeds a dryer, filter, or plant and no wet tank exists yet, add a wet tank node (type receiver, label 'Wet tank') between the compressor and that equipment; do not do this for a full feature compressor (integrated dryer).",
+  "The next tank after a wet tank is a dry tank: when a wet tank exists, label the downstream receiver tank 'Dry tank'.",
   "Never invent model numbers, specs, or pipe sizes.",
   "If something is unclear, call note_unknown.",
   "Speech transcripts contain errors; correct obvious mishearings and snap model names to the known list (e.g. 'GX five' becomes GX-5, 'G eleven' becomes G11, 'F X thirty one N' becomes FX31N, 'D D fifty plus' becomes DD50+, 'W S D twenty five' becomes WSD-25).",
