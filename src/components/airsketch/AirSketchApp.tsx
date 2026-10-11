@@ -160,7 +160,7 @@ function Editor() {
       ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
     ];
     return { nodes, edges };
-  }, [diagram, color, nitrogenColor, sel, addingFrom]);
+  }, [diagram, color, nitrogenColor, sel, addingFrom, plantPos, eraseMode]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   useEffect(() => {
@@ -225,7 +225,10 @@ function Editor() {
   const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
-    if (node.id === "__plant") return;
+    if (node.id === "__plant") {
+      setPlantPos({ x: node.position.x, y: node.position.y });
+      return;
+    }
     update((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
       if (n) Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
