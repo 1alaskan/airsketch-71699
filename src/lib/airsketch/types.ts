@@ -23,6 +23,8 @@ export interface DEdge {
   source: string;
   target: string;
   size: string | null;
+  sourceHandle?: string;
+  targetHandle?: string;
 }
 
 export interface Question {

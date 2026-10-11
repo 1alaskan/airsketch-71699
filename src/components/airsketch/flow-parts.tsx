@@ -16,6 +16,9 @@ import { formatSize } from "@/lib/airsketch/apply";
 import type { DNode } from "@/lib/airsketch/types";
 import { EquipmentIcon, PlantIcon } from "./icons";
 
+// three connection dots per side, at 20% / 50% / 80% of the card height
+export const HANDLE_SPOTS = ["20%", "50%", "80%"] as const;
+
 export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
 export type PlantNodeT = Node<Record<string, never>, "plant">;
 export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean }, "pipe">;
@@ -40,7 +43,9 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
         selected && "ring-2 ring-ring ring-offset-2",
       )}
     >
-      <Handle type="target" position={Position.Left} />
+      {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
+      ))}
       <EquipmentImage node={n} />
       <div className="w-full truncate text-center font-mono text-sm font-semibold">
         {n.model ?? <span className="italic text-muted-foreground">model?</span>}
@@ -50,7 +55,9 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
         {n.type}
       </div>
       {n.locked && <div className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
-      <Handle type="source" position={Position.Right} />
+      {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`s${i}`} id={`s${i}`} type="source" position={Position.Right} style={{ top }} />
+      ))}
     </div>
   );
 }
@@ -58,7 +65,9 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
 export function PlantNode() {
   return (
     <div className="flex w-28 flex-col items-center gap-1 rounded-md border-2 border-dashed border-steel/40 bg-muted px-2 py-3">
-      <Handle type="target" position={Position.Left} />
+      {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
+      ))}
       <PlantIcon className="h-10 w-10 text-steel" />
       <div className="text-xs font-semibold uppercase tracking-wider text-steel">To plant</div>
     </div>
