@@ -508,6 +508,7 @@ function Editor() {
             onReconnect={onReconnect}
             onReconnectEnd={() => { dragFrom.current = null; }}
             edgesReconnectable={!eraseMode}
+            elevateEdgesOnSelect
             reconnectRadius={8}
             connectionMode={ConnectionMode.Loose}
             connectionRadius={40}
