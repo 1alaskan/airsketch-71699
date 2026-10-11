@@ -86,6 +86,11 @@ export const PHOTO_RULES: PhotoRule[] = [
     image: "/equipment/dryer.png",
   },
   {
+    rule: "Anything receiver — a receiver is always a tank — uses the tank photo.",
+    match: /receiv|receaver|reseiver|receever/i,
+    image: "/equipment/tank.png",
+  },
+  {
     rule: "Anything with tank in the description (receiver tank, wet tank, dry tank) uses the tank photo.",
     match: /tank/i,
     image: "/equipment/tank.png",
