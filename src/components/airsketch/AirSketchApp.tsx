@@ -124,7 +124,7 @@ function Editor() {
   const color = useMemo(() => pipeColor(), []);
   const nitrogenColor = useMemo(() => pipeColor("--pipe-nitrogen"), []);
   const built = useMemo(() => {
-    const { pos, plant } = computeLayout(diagram);
+    const { pos } = computeLayout(diagram);
     const nodes: Node[] = diagram.nodes.map((n, i) => ({
       id: n.id,
       type: "equipment",
@@ -132,8 +132,6 @@ function Editor() {
       data: { node: n, num: n.num ?? i + 1 },
       className: addingFrom === n.id ? "adding-from" : "",
     }));
-    const sinkIds = sinks(diagram);
-    if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plantPos ?? plant, data: {}, draggable: !eraseMode, selectable: false });
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
     // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
     // tank with nitrogen going in) also outputs nitrogen, so its pipes stay green.
@@ -150,12 +148,9 @@ function Editor() {
       const nitrogen = nitrogenSources.has(source);
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
     };
-    const edges: PipeEdgeT[] = [
-      ...diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source); const offset = rev && parseInt(e.id.slice(1), 10) > parseInt(rev.id.slice(1), 10) ? 28 : 0; return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: toTargetHandle(e.targetHandle ?? "t1"), type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; }),
-      ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
-    ];
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source); const offset = rev && parseInt(e.id.slice(1), 10) > parseInt(rev.id.slice(1), 10) ? 28 : 0; return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: toTargetHandle(e.targetHandle ?? "t1"), type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
-  }, [diagram, color, nitrogenColor, sel, addingFrom, plantPos, eraseMode]);
+  }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   useEffect(() => {
@@ -220,10 +215,6 @@ function Editor() {
   const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
-    if (node.id === "__plant") {
-      setPlantPos({ x: node.position.x, y: node.position.y });
-      return;
-    }
     update((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
       if (n) Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
@@ -240,7 +231,7 @@ function Editor() {
       from && from.nodeId === raw.target && from.nodeId !== raw.source
         ? { source: raw.target, sourceHandle: raw.targetHandle, target: raw.source, targetHandle: raw.sourceHandle }
         : raw;
-    if (!c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
+    if (!c.source || !c.target || c.source === c.target) return;
     let newId = "";
     update((d) => {
       if (!d.edges.some((e) => e.source === c.source && e.target === c.target)) {
@@ -268,7 +259,7 @@ function Editor() {
     }
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
-    if (old.id.startsWith("__") || !c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
+    if (old.id.startsWith("__") || !c.source || !c.target || c.source === c.target) return;
     update((d) => {
       const e = d.edges.find((x) => x.id === old.id);
       if (e)
