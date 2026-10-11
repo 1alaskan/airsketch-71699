@@ -95,8 +95,13 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
 }
 
 export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
+  // Ends always sit on the dots; overlapping pipes only get their middle run nudged.
   const off = props.data?.offset ?? 0;
-  const [path, lx, ly] = getSmoothStepPath({ ...props, sourceY: props.sourceY + off, targetY: props.targetY + off, borderRadius: 10 });
+  const [path, lx, ly] = getSmoothStepPath({
+    ...props,
+    borderRadius: 10,
+    ...(off ? { offset: 20 + off, centerX: (props.sourceX + props.targetX) / 2 + off, centerY: (props.sourceY + props.targetY) / 2 + off } : {}),
+  });
   const size = props.data?.size ?? null;
   return (
     <>
