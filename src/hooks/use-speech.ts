@@ -78,15 +78,52 @@ export function useSpeech(onUtterance: (text: string) => void) {
     setListening(true);
   }, [flush]);
 
+  const start = useCallback(() => {
+    if (listening || intro) return;
+    // Play a short spoken intro first so the caller hears a cue and the mic
+    // only opens afterwards — no clipped first words.
+    const synth = window.speechSynthesis;
+    if (!synth) {
+      beginRecognition();
+      return;
+    }
+    setIntro(true);
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(INTRO_TEXT);
+    utter.rate = 1.05;
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      if (introTimerRef.current) clearTimeout(introTimerRef.current);
+      setIntro(false);
+      if (wantRef.current !== false) beginRecognition();
+    };
+    wantRef.current = true;
+    utter.onend = open;
+    utter.onerror = open;
+    // Fallback in case onend never fires.
+    introTimerRef.current = setTimeout(open, 9000);
+    synth.speak(utter);
+  }, [beginRecognition, listening, intro]);
+
   const stop = useCallback(() => {
     wantRef.current = false;
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (introTimerRef.current) clearTimeout(introTimerRef.current);
+    try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+    setIntro(false);
     flush();
     try { recRef.current?.stop(); } catch { /* ignore */ }
     setListening(false);
   }, [flush]);
 
-  useEffect(() => () => { wantRef.current = false; try { recRef.current?.abort(); } catch { /* ignore */ } }, []);
+  useEffect(() => () => {
+    wantRef.current = false;
+    try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+    try { recRef.current?.abort(); } catch { /* ignore */ }
+  }, []);
 
-  return { supported, listening, interim, start, stop, toggle: () => (listening ? stop() : start()) };
+  const active = listening || intro;
+  return { supported, listening, intro, interim, start, stop, toggle: () => (active ? stop() : start()) };
 }
