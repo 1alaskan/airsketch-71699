@@ -210,6 +210,13 @@ function Editor() {
   };
   // Remember which machine the drag started on: in loose mode, a drag that starts on an "in" dot
   // comes back flipped, so we flip it again — the pipe always flows from where you started.
+  // A pipe's source handle must be a source-type dot (and target likewise). When a
+  // drag starts on an "in" dot or mirrors an existing pipe, swap the handle id to
+  // the matching dot of the right type on the same side.
+  const toSourceHandle = (h: string) =>
+    h.startsWith("tt") ? `st${h.slice(2)}` : h.startsWith("tb") ? `sb${h.slice(2)}` : h.startsWith("t") ? `ls${h.slice(1)}` : h.startsWith("rt") ? `s${h.slice(2)}` : h;
+  const toTargetHandle = (h: string) =>
+    h.startsWith("st") ? `tt${h.slice(2)}` : h.startsWith("sb") ? `tb${h.slice(2)}` : h.startsWith("ls") ? `t${h.slice(2)}` : h.startsWith("s") ? `rt${h.slice(1)}` : h;
   const dragFrom = useRef<{ nodeId: string; handleId: string | null } | null>(null);
   const onConnect = (raw: Connection) => {
     const from = dragFrom.current;
