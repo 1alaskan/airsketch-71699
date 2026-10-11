@@ -35,13 +35,8 @@ import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 
 const STORAGE = "airsketch:diagram:v1";
 
-// A pipe's source handle must be a source-type dot (and target likewise). When a
-// drag starts on an "in" dot or mirrors an existing pipe, swap the handle id to
-// the matching dot of the right type on the same side.
-const toSourceHandle = (h: string) =>
-  h.startsWith("tt") ? `st${h.slice(2)}` : h.startsWith("tb") ? `sb${h.slice(2)}` : h.startsWith("t") ? `ls${h.slice(1)}` : h.startsWith("rt") ? `s${h.slice(2)}` : h;
-const toTargetHandle = (h: string) =>
-  h.startsWith("st") ? `tt${h.slice(2)}` : h.startsWith("sb") ? `tb${h.slice(2)}` : h.startsWith("ls") ? `t${h.slice(2)}` : h.startsWith("s") ? `rt${h.slice(1)}` : h;
+// Pipes keep the exact dots they were dragged between. Handle ids are unique per
+// node, so any dot can be either end of a pipe (loose connection mode).
 
 interface LogEntry {
   id: number;
@@ -148,7 +143,7 @@ function Editor() {
       const nitrogen = nitrogenSources.has(source);
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
     };
-    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source); const offset = rev && parseInt(e.id.slice(1), 10) > parseInt(rev.id.slice(1), 10) ? 28 : 0; return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: toTargetHandle(e.targetHandle ?? "t1"), type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source); const offset = rev && parseInt(e.id.slice(1), 10) > parseInt(rev.id.slice(1), 10) ? 28 : 0; return { id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? "s1", targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
@@ -243,8 +238,8 @@ function Editor() {
           source: c.source!,
           target: c.target!,
           size: null,
-          sourceHandle: toSourceHandle(rev ? (rev.targetHandle ?? "t1") : (c.sourceHandle ?? "s1")),
-          targetHandle: toTargetHandle(rev ? (rev.sourceHandle ?? "s1") : (c.targetHandle ?? "t1")),
+          sourceHandle: rev ? (rev.targetHandle ?? "t1") : (c.sourceHandle ?? "s1"),
+          targetHandle: rev ? (rev.sourceHandle ?? "s1") : (c.targetHandle ?? "t1"),
         });
         d.lastRef = newId;
       }
@@ -266,8 +261,8 @@ function Editor() {
         Object.assign(e, {
           source: c.source,
           target: c.target,
-          sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
-          targetHandle: toTargetHandle(c.targetHandle ?? "t1"),
+          sourceHandle: c.sourceHandle ?? "s1",
+          targetHandle: c.targetHandle ?? "t1",
         });
       return d;
     });
