@@ -124,7 +124,7 @@ function Editor() {
     const nitrogenSources = new Set(diagram.nodes.filter((n) => isNitrogenEquipment(`${n.model ?? ""} ${n.label} ${n.notes}`)).map((n) => n.id));
     const pipeAppearance = (source: string) => {
       const nitrogen = nitrogenSources.has(source);
-      return { nitrogen, className: nitrogen ? "nitrogen-pipe" : undefined, markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
+      return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
     };
     const edges: PipeEdgeT[] = [
       ...diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); return { id: e.id, source: e.source, target: e.target, type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen }, selected: sel?.kind === "edge" && sel.id === e.id }; }),
