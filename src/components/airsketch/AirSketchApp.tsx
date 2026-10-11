@@ -42,7 +42,8 @@ const SOURCE_AT: Record<string, string> = { t: "ls", rt: "s", tt: "st", tb: "sb"
 const toSourceHandle = (h: string | null | undefined) => {
   const m = /^([a-z]+)(\d)$/.exec(h ?? "");
   if (!m) return "s1";
-  return (SOURCE_AT[m[1]!] ?? m[1]) + m[2];
+  const side = m[1] ?? "s";
+  return (SOURCE_AT[side] ?? side) + (m[2] ?? "1");
 };
 
 interface LogEntry {
