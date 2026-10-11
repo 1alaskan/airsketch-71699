@@ -143,7 +143,17 @@ function Editor() {
       const nitrogen = nitrogenSources.has(source);
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
     };
-    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source); const offset = rev && parseInt(e.id.slice(1), 10) > parseInt(rev.id.slice(1), 10) ? 28 : 0; return { id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? "s1", targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
+    // Offset parallel pipes so each one is visible: same-direction duplicates fan
+    // out, and a return pipe sits beside the original.
+    const laneOf = (e: (typeof diagram.edges)[number]) => {
+      const num = (id: string) => parseInt(id.slice(1), 10);
+      const same = diagram.edges.filter((r) => r.source === e.source && r.target === e.target);
+      const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source);
+      const k = same.findIndex((r) => r.id === e.id);
+      const base = rev && num(e.id) > num(rev.id) ? 1 : 0;
+      return (base + k) * 28;
+    };
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? "s1", targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
@@ -229,29 +239,24 @@ function Editor() {
     if (!c.source || !c.target || c.source === c.target) return;
     let newId = "";
     update((d) => {
-      if (!d.edges.some((e) => e.source === c.source && e.target === c.target)) {
-        newId = `e${d.seq++}`;
-        // A return pipe mirrors the existing pipe's sides so the two run parallel.
-        const rev = d.edges.find((e) => e.source === c.target && e.target === c.source);
-        d.edges.push({
-          id: newId,
-          source: c.source!,
-          target: c.target!,
-          size: null,
-          sourceHandle: rev ? (rev.targetHandle ?? "t1") : (c.sourceHandle ?? "s1"),
-          targetHandle: rev ? (rev.sourceHandle ?? "s1") : (c.targetHandle ?? "t1"),
-        });
-        d.lastRef = newId;
-      }
+      // Parallel pipes are allowed: any number of edges may run between the same pair.
+      newId = `e${d.seq++}`;
+      // A return pipe mirrors the existing pipe's sides so the two run parallel.
+      const rev = d.edges.find((e) => e.source === c.target && e.target === c.source);
+      d.edges.push({
+        id: newId,
+        source: c.source!,
+        target: c.target!,
+        size: null,
+        sourceHandle: rev ? (rev.targetHandle ?? "t1") : (c.sourceHandle ?? "s1"),
+        targetHandle: rev ? (rev.sourceHandle ?? "s1") : (c.targetHandle ?? "t1"),
+      });
+      d.lastRef = newId;
       return d;
     });
-    if (newId) {
-      setAddingFrom(null);
-      setSel({ kind: "edge", id: newId });
-      toast("Pipe added — set its size in the editor.");
-    } else {
-      toast("Those two are already piped that way.");
-    }
+    setAddingFrom(null);
+    setSel({ kind: "edge", id: newId });
+    toast("Pipe added — set its size in the editor.");
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
     if (old.id.startsWith("__") || !c.source || !c.target || c.source === c.target) return;
