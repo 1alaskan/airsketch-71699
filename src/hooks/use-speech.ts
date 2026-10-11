@@ -1,7 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const INTRO_TEXT =
-  "I'm listening. Talk me through the setup — for example: a G X five feeds a one inch line into the dryer, then a filter, then the tank.";
+const INTRO_TEXT = "Hello, I'm listening.";
+
+/** Prefer an American English voice for the spoken intro. */
+function pickUsVoice(synth: SpeechSynthesis) {
+  const voices = synth.getVoices();
+  const us = voices.filter((v) => /^en[-_]US/i.test(v.lang || ""));
+  const preferred = [
+    "Samantha",
+    "Ava",
+    "Allison",
+    "Google US English",
+    "Microsoft Aria",
+    "Microsoft Jenny",
+    "Microsoft Zira",
+  ];
+  for (const name of preferred) {
+    const hit = us.find((v) => v.name.includes(name));
+    if (hit) return hit;
+  }
+  return us[0] || voices.find((v) => /^en/i.test(v.lang || "")) || null;
+}
+
 
 /** Web Speech API with interim results; auto-sends after ~1s of silence. */
 export function useSpeech(onUtterance: (text: string) => void) {
@@ -22,7 +42,10 @@ export function useSpeech(onUtterance: (text: string) => void) {
   useEffect(() => {
     const w = window as any;
     setSupported(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
+    // Kick off voice loading so an American voice is ready when the mic is used.
+    window.speechSynthesis?.getVoices();
   }, []);
+
 
   const flush = useCallback(() => {
     const text = (finalRef.current + " " + interimRef.current).trim();
@@ -91,6 +114,10 @@ export function useSpeech(onUtterance: (text: string) => void) {
     synth.cancel();
     const utter = new SpeechSynthesisUtterance(INTRO_TEXT);
     utter.rate = 1.05;
+    utter.lang = "en-US";
+    const voice = pickUsVoice(synth);
+    if (voice) utter.voice = voice;
+
     let opened = false;
     const open = () => {
       if (opened) return;
