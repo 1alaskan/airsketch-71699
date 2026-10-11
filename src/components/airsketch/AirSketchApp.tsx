@@ -237,8 +237,8 @@ function Editor() {
           source: c.source!,
           target: c.target!,
           size: null,
-          sourceHandle: rev ? (rev.targetHandle ?? "t1") : (c.sourceHandle ?? "s1"),
-          targetHandle: rev ? (rev.sourceHandle ?? "s1") : (c.targetHandle ?? "t1"),
+          sourceHandle: toSourceHandle(rev ? (rev.targetHandle ?? "t1") : (c.sourceHandle ?? "s1")),
+          targetHandle: toTargetHandle(rev ? (rev.sourceHandle ?? "s1") : (c.targetHandle ?? "t1")),
         });
         d.lastRef = newId;
       }
@@ -260,8 +260,8 @@ function Editor() {
         Object.assign(e, {
           source: c.source,
           target: c.target,
-          sourceHandle: c.sourceHandle ?? "s1",
-          targetHandle: c.targetHandle ?? "t1",
+          sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
+          targetHandle: toTargetHandle(c.targetHandle ?? "t1"),
         });
       return d;
     });
