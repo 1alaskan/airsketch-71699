@@ -208,7 +208,16 @@ function Editor() {
       return d;
     });
   };
-  const onConnect = (c: Connection) => {
+  // Remember which machine the drag started on: in loose mode, a drag that starts on an "in" dot
+  // comes back flipped, so we flip it again — the pipe always flows from where you started.
+  const dragFrom = useRef<{ nodeId: string; handleId: string | null } | null>(null);
+  const onConnect = (raw: Connection) => {
+    const from = dragFrom.current;
+    dragFrom.current = null;
+    const c: Connection =
+      from && from.nodeId === raw.target && from.nodeId !== raw.source
+        ? { source: raw.target, sourceHandle: raw.targetHandle, target: raw.source, targetHandle: raw.sourceHandle }
+        : raw;
     if (!c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
     let newId = "";
     update((d) => {
@@ -344,6 +353,7 @@ function Editor() {
             onNodesChange={onNodesChange}
             onNodeDragStart={() => setDragging(true)}
             onNodeDragStop={onDragStop}
+            onConnectStart={(_, p) => { dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
             onConnect={onConnect}
             onReconnect={onReconnect}
             connectionMode={ConnectionMode.Loose}
