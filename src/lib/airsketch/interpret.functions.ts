@@ -5,7 +5,7 @@ import type { Diagram, ToolCall } from "./types";
 const MODEL = "anthropic/claude-haiku-4-5";
 
 const nodeTypeEnum = ["compressor", "dryer", "filter", "separator", "receiver", "drain", "other"];
-const ref = { type: "string", description: "Existing node id (e.g. n3) or model name of a node (including ones added earlier in this response)." };
+const ref = { type: "string", description: "Existing node: its number (e.g. 3), node id (e.g. n3), or model name — including ones added earlier in this response." };
 
 const TOOLS = [
   {
@@ -81,7 +81,7 @@ export const interpret = createServerFn({ method: "POST" })
     if (!key) return { ok: false, error: "AI is not configured." };
     const d = data.diagram;
     const context = {
-      nodes: (d?.nodes ?? []).map((n) => ({ id: n.id, type: n.type, model: n.model, label: n.label || undefined, notes: n.notes || undefined })),
+      nodes: (d?.nodes ?? []).map((n) => ({ number: n.num, id: n.id, type: n.type, model: n.model, label: n.label || undefined, notes: n.notes || undefined })),
       edges: (d?.edges ?? []).map((e) => ({ id: e.id, from: e.source, to: e.target, pipe_size_in: e.size })),
       most_recent_item: d?.lastRef ?? null,
     };
