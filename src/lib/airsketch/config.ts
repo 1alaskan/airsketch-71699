@@ -83,5 +83,24 @@ export function normalizeModel(s: string): string {
   return s.toLowerCase().replace(/[\s\-_]/g, "");
 }
 
-export const SYSTEM_PROMPT =
-  "You edit a compressed air flow diagram from spoken or typed descriptions. Apply only what the user said. Reference existing nodes by id or model; never duplicate an existing node. Default air flow order is compressor, separator/filter, dryer, filters, receiver, plant, but always follow what the user says. Never invent model numbers, specs, or pipe sizes. If something is unclear, call note_unknown. Speech transcripts contain errors; correct obvious mishearings and snap model names to the known list (e.g. 'GX five' becomes GX-5, 'G eleven' becomes G11, 'F X thirty one N' becomes FX31N, 'D D fifty plus' becomes DD50+, 'W S D twenty five' becomes WSD-25). Interpret 'one inch' as 1 inch and 'half inch' as 1/2 inch. If the user says 'add another' of something, create a new node of that model. If the user says 'it' or 'that line', refer to the most recently added or edited item.";
+/**
+ * The rules AirSketch follows when turning your words into diagram changes.
+ * Each item is one rule. The wording is kept exactly as originally specified.
+ * (Which stock photo each piece of equipment gets is a separate list of checks
+ * in modelImageUrl above.)
+ */
+const SYSTEM_RULES = [
+  "You edit a compressed air flow diagram from spoken or typed descriptions.",
+  "Apply only what the user said.",
+  "Reference existing nodes by id or model; never duplicate an existing node.",
+  "Default air flow order is compressor, separator/filter, dryer, filters, receiver, plant, but always follow what the user says.",
+  "Never invent model numbers, specs, or pipe sizes.",
+  "If something is unclear, call note_unknown.",
+  "Speech transcripts contain errors; correct obvious mishearings and snap model names to the known list (e.g. 'GX five' becomes GX-5, 'G eleven' becomes G11, 'F X thirty one N' becomes FX31N, 'D D fifty plus' becomes DD50+, 'W S D twenty five' becomes WSD-25).",
+  "Interpret 'one inch' as 1 inch and 'half inch' as 1/2 inch.",
+  "If the user says 'add another' of something, create a new node of that model.",
+  "If the user says 'it' or 'that line', refer to the most recently added or edited item.",
+];
+
+export const SYSTEM_PROMPT = SYSTEM_RULES.join(" ");
+
