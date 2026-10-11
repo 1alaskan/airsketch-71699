@@ -713,8 +713,16 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
         </div>
       </div>
       <div className="space-y-1">
-        <Label className="text-xs">Notes</Label>
-        <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== node.notes && onChange({ notes })} />
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">Size</Label>
+          <span className="font-mono text-xs text-muted-foreground">
+            {node.w ? `${Math.round(node.w)} × ${Math.round(node.h ?? 0)} px` : "Default"}
+          </span>
+        </div>
+        <Button size="sm" variant="outline" className="w-full" disabled={!node.w}
+          onClick={() => onChange({ w: undefined, h: undefined })}>
+          <RotateCcw /> Reset size
+        </Button>
       </div>
       <Button size="sm" variant="outline" className="w-full" onClick={onAddPipe}><Plus /> Add pipe — drag to another machine</Button>
       <div className="flex justify-between gap-2">
