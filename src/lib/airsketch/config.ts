@@ -35,7 +35,8 @@ export function modelImageFile(model: string): string {
  * Shared photos win over per-model files, checked in this order:
  * - "tank mounted" (model, label, notes or type) uses the compressor-on-tank photo
  * - anything with "filter" uses one filter photo
- * - anything with "dryer" (e.g. "refrigerated dryer", or type dryer) uses one dryer photo
+ * - anything with "desiccant" (any spelling) uses the twin-tower desiccant dryer photo
+ * - anything else with "dryer" (e.g. "refrigerated dryer", or type dryer) uses one dryer photo
  * - anything with "tank" in the model uses one tank photo
  * - anything with a G-series model code (G11, GX-5, G-11, G-series) uses one G compressor photo
  * `extra` carries the node's label and notes and `type` its equipment type, so spoken details like
@@ -46,7 +47,9 @@ export function modelImageUrl(model: string, extra = "", type = ""): string {
   if (/tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i.test(text))
     return "/equipment/tank-mounted.png";
   if (/filter/i.test(text)) return "/equipment/filter.png";
-  if (/dryer|dryer/i.test(text)) return "/equipment/dryer.png";
+  // Tolerates "dessicant"/"desicant"/"desscant" spellings and mishearings.
+  if (/d[ei]ss?i?c*c?ant/i.test(text)) return "/equipment/desiccant.png";
+  if (/dryer/i.test(text)) return "/equipment/dryer.png";
   if (/tank/i.test(model)) return "/equipment/tank.png";
   if (/(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d/i.test(model) || /\bG[ -]?series\b/i.test(model))
     return "/equipment/g.png";
