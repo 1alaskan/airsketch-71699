@@ -16,7 +16,10 @@ export const ROW_H = 210;
 /** Left-to-right auto layout. Returns positions for every node plus the "To plant" node. */
 export function computeLayout(d: Diagram) {
   const col = new Map<string, number>();
-  d.nodes.forEach((n) => col.set(n.id, BASE[n.type]));
+  // Locked (manually placed) nodes keep their position and never affect the auto layout.
+  d.nodes.forEach((n) => {
+    if (!n.locked) col.set(n.id, BASE[n.type]);
+  });
   for (let i = 0; i < d.nodes.length + 1; i++) {
     let changed = false;
     for (const e of d.edges) {
@@ -35,7 +38,9 @@ export function computeLayout(d: Diagram) {
   const remap = new Map(used.map((c, i) => [c, i]));
   const columns: string[][] = [];
   d.nodes.forEach((n) => {
-    const c = remap.get(col.get(n.id)!)!;
+    const cc = col.get(n.id);
+    if (cc === undefined) return;
+    const c = remap.get(cc)!;
     (columns[c] ||= []).push(n.id);
   });
   const pos = new Map<string, { x: number; y: number }>();
