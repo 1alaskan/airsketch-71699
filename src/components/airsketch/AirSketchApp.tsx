@@ -86,6 +86,7 @@ function Editor() {
   const eraseSel = useRef<string[]>([]);
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
+  const [addingFrom, setAddingFrom] = useState<string | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [text, setText] = useState("");
   const [edgeDialog, setEdgeDialog] = useState(false);
@@ -119,6 +120,7 @@ function Editor() {
       type: "equipment",
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n },
+      className: addingFrom === n.id ? "adding-from" : undefined,
     }));
     const sinkIds = sinks(diagram);
     if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
@@ -346,7 +348,7 @@ function Editor() {
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
             onNodeClick={(_, n) => !eraseMode && n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
-            onPaneClick={() => setSel(null)}
+            onPaneClick={() => { setSel(null); setAddingFrom(null); }}
             selectionOnDrag={eraseMode}
             panOnDrag={!eraseMode}
             nodesDraggable={!eraseMode}
@@ -406,7 +408,7 @@ function Editor() {
                   onChange={(f) => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) Object.assign(n, f); d.lastRef = selNode.id; return d; })}
                   onDelete={() => { update((d) => removeNode(d, selNode.id)); setSel(null); }}
                   onUnlock={() => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) n.locked = false; return d; })}
-                  onAddPipe={() => startPipeDrag(selNode.id)}
+                  onAddPipe={() => startAddPipe(selNode.id)}
                 />
               )}
               {selEdge && (
