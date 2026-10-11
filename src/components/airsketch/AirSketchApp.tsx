@@ -35,8 +35,15 @@ import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 
 const STORAGE = "airsketch:diagram:v1";
 
-// Pipes keep the exact dots they were dragged between. Handle ids are unique per
-// node, so any dot can be either end of a pipe (loose connection mode).
+// Pipes keep the exact dots they were dragged between. Every spot on a card has
+// an "in" and an "out" dot stacked together; a pipe's start must be an "out" dot
+// or React Flow refuses to draw it, so we swap to the out dot at the same spot.
+const SOURCE_AT: Record<string, string> = { t: "ls", rt: "s", tt: "st", tb: "sb" };
+const toSourceHandle = (h: string | null | undefined) => {
+  const m = /^([a-z]+)(\d)$/.exec(h ?? "");
+  if (!m) return "s1";
+  return (SOURCE_AT[m[1]!] ?? m[1]) + m[2];
+};
 
 interface LogEntry {
   id: number;
@@ -143,17 +150,19 @@ function Editor() {
       const nitrogen = nitrogenSources.has(source);
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
     };
-    // Offset parallel pipes so each one is visible: same-direction duplicates fan
-    // out, and a return pipe sits beside the original.
-    const laneOf = (e: (typeof diagram.edges)[number]) => {
-      const num = (id: string) => parseInt(id.slice(1), 10);
-      const same = diagram.edges.filter((r) => r.source === e.source && r.target === e.target);
-      const rev = diagram.edges.find((r) => r.source === e.target && r.target === e.source);
-      const k = same.findIndex((r) => r.id === e.id);
-      const base = rev && num(e.id) > num(rev.id) ? 1 : 0;
-      return (base + k) * 28;
+    // Pipes stay on their dots. Only pipes that share the very same two spots
+    // would overlap; those get their middle run nudged apart (ends stay put).
+    const spot = (h: string | undefined, fb: string) => (h ?? fb).replace(/^(ls|t)(\d)$/, "L$2").replace(/^(s|rt)(\d)$/, "R$2").replace(/^(st|tt)(\d)$/, "T$2").replace(/^(sb|tb)(\d)$/, "B$2");
+    const keyOf = (e: (typeof diagram.edges)[number]) => {
+      const a = `${e.source}:${spot(e.sourceHandle, "s1")}`;
+      const b = `${e.target}:${spot(e.targetHandle, "t1")}`;
+      return a < b ? `${a}|${b}` : `${b}|${a}`;
     };
-    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? "s1", targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
+    const laneOf = (e: (typeof diagram.edges)[number]) => {
+      const k = keyOf(e);
+      return diagram.edges.filter((r) => keyOf(r) === k).findIndex((r) => r.id === e.id) * 24;
+    };
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
