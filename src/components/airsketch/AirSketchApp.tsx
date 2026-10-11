@@ -120,7 +120,7 @@ function Editor() {
       id: n.id,
       type: "equipment",
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
-      data: { node: n, num: i + 1 },
+      data: { node: n, num: n.num ?? i + 1 },
       className: addingFrom === n.id ? "adding-from" : "",
     }));
     const sinkIds = sinks(diagram);

@@ -90,7 +90,7 @@ export const interpret = createServerFn({ method: "POST" })
     const messages: any[] = [
       {
         role: "user",
-        content: `Current diagram:\n${JSON.stringify(context)}\n\nUser said: "${data.utterance}"\n\nMake every tool call needed (add_node AND connect calls for any flow described). Reference nodes you add by model name. If the user mentions how equipment is mounted or installed (e.g. "tank mounted"), put that in the node's notes. If the user does not name a model, still add the node with model null — never invent a model from KNOWN_MODELS that they did not mention.`,
+        content: `Current diagram:\n${JSON.stringify(context)}\n\nUser said: "${data.utterance}"\n\nMake every tool call needed (add_node AND connect calls for any flow described). Reference nodes you add or that already exist by their number, model name, or id. If the user mentions how equipment is mounted or installed (e.g. "tank mounted"), put that in the node's notes. If the user does not name a model, still add the node with model null — never invent a model from KNOWN_MODELS that they did not mention.`,
       },
     ];
     const calls: ToolCall[] = [];
