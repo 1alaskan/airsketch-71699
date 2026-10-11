@@ -348,7 +348,7 @@ function Editor() {
               <div className="pointer-events-auto max-w-sm text-center">
                 <p className="text-lg font-semibold">Describe the system</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Try “GX-5 feeds a 1 inch line into the FX31N dryer, then a DD50+ filter, then the tank.”
+                  Try “GX-5 feeds a 1 inch line into the wet tank, then the FX31N dryer, then a DD50+ filter, then the tank.”
                 </p>
                 <Button size="sm" variant="outline" className="mt-4" onClick={runSample}><Sparkles /> Load sample system</Button>
               </div>
