@@ -25,8 +25,15 @@ function tankModel(n: { type: NodeType; model: string | null; label: string; not
   return TANK_MODEL;
 }
 
+/** Number every node 1..n in diagram order, so numbers stay gap-free. */
+function renumber(d: Diagram): Diagram {
+  d.nodes.forEach((n, i) => (n.num = i + 1));
+  return d;
+}
+
 /** Bring a diagram loaded from storage or a JSON file up to the current rules. */
 export function normalizeDiagram(d: Diagram): Diagram {
+  renumber(d);
   return { ...d, nodes: d.nodes.map((n) => ({ ...n, model: tankModel(n) })) };
 }
 
@@ -35,6 +42,12 @@ export function resolveNode(d: Diagram, ref: unknown): DNode | undefined {
   const r = String(ref).trim();
   if (!r) return undefined;
   if (/^(it|that|this)$/i.test(r) && d.lastRef) return d.nodes.find((n) => n.id === d.lastRef);
+  // A bare number — "connect 3 to the tank", "delete 2" — means the numbered component.
+  const numMatch = r.match(/^(?:node|component|number|no\.?|#)?\s*(\d+)$/i);
+  if (numMatch) {
+    const byNum = d.nodes.find((n) => n.num === Number(numMatch[1]));
+    if (byNum) return byNum;
+  }
   const byId = d.nodes.find((n) => n.id === r);
   if (byId) return byId;
   const k = normalizeModel(r);

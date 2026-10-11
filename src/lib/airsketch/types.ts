@@ -14,6 +14,8 @@ export interface DNode {
   label: string;
   notes: string;
   locked: boolean;
+  /** Chronological number shown on the card; nodes can be referred to by it. */
+  num?: number;
   x?: number;
   y?: number;
 }
