@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Background,
   ConnectionMode,
@@ -565,7 +565,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
     if (notes !== node.notes) f.notes = notes;
     if (Object.keys(f).length > 0) onChange(f);
   };
-  const finish = (e: KeyboardEvent<HTMLDivElement>) => {
+  const finish = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
     const t = e.target as HTMLElement;
     // Enter inside the Type dropdown opens or picks from it — don't close the panel.
