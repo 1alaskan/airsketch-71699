@@ -64,7 +64,7 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
   return (
     <div
       className={cn(
-        "animate-node-pop flex w-44 flex-col items-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
+        "animate-node-pop relative flex w-44 flex-col items-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
         missing ? "border-warning bg-warning-soft" : "border-border",
         selected && "ring-2 ring-ring ring-offset-2",
       )}
