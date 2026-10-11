@@ -66,7 +66,7 @@ export function modelImageUrl(model: string, extra = "", type = ""): string {
   // Tolerates "dessicant"/"desicant"/"desscant" spellings and mishearings.
   if (/d[ei]ss?i?c*c?ant/i.test(text)) return "/equipment/desiccant.png";
   if (/dryer/i.test(text)) return "/equipment/dryer.png";
-  if (/tank/i.test(model)) return "/equipment/tank.png";
+  if (/tank/i.test(text)) return "/equipment/tank.png";
   if (/(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d/i.test(model) || /\bG[ -]?series\b/i.test(model))
     return "/equipment/g.png";
   if (!model.trim()) return "";
