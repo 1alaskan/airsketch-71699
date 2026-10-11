@@ -71,11 +71,12 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
   return (
     <div
       className={cn(
-        "animate-node-pop relative flex w-44 flex-col items-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
+        "animate-node-pop relative flex h-full w-full min-w-44 flex-col items-center justify-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
         isCustomer ? "border-dashed border-steel/40 bg-muted" : missing ? "border-warning bg-warning-soft" : "border-border",
         selected && "ring-2 ring-ring ring-offset-2",
       )}
     >
+      <NodeResizer isVisible={selected} minWidth={140} minHeight={140} lineClassName="!border-primary/40" handleClassName="!h-2.5 !w-2.5 !rounded-sm !border-primary !bg-card" />
       <SideHandles />
       {data.num !== undefined && (
         <div className="absolute left-1 top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1 font-mono text-xs font-bold text-primary-foreground">
