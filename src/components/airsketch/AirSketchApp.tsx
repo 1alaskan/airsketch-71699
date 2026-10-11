@@ -134,7 +134,7 @@ function Editor() {
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n, num: n.num ?? i + 1 },
       className: addingFrom === n.id ? "adding-from" : "",
-      ...(n.w ? { width: n.w, height: n.h } : {}),
+      ...(n.w ? { width: n.w, ...(n.h ? { height: n.h } : {}) } : {}),
     }));
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
     // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
