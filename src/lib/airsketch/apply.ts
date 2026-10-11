@@ -157,10 +157,12 @@ export function removeNode(d: Diagram, id: string): Diagram {
 /** Hardcoded demo operations (no AI needed). */
 export const SAMPLE_CALLS: ToolCall[] = [
   { name: "add_node", input: { type: "compressor", model: "GX-5", label: "" } },
+  { name: "add_node", input: { type: "receiver", model: null, label: "Wet tank" } },
   { name: "add_node", input: { type: "dryer", model: "FX31N", label: "" } },
   { name: "add_node", input: { type: "filter", model: "DD50+", label: "" } },
   { name: "add_node", input: { type: "receiver", model: "Receiver Tank", label: "" } },
-  { name: "connect", input: { from: "GX-5", to: "FX31N", pipe_size_in: "1" } },
+  { name: "connect", input: { from: "GX-5", to: "Wet tank", pipe_size_in: "1" } },
+  { name: "connect", input: { from: "Wet tank", to: "FX31N", pipe_size_in: null } },
   { name: "connect", input: { from: "FX31N", to: "DD50+", pipe_size_in: null } },
   { name: "connect", input: { from: "DD50+", to: "Receiver Tank", pipe_size_in: null } },
 ];
