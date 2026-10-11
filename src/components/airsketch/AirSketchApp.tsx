@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { cn } from "@/lib/utils";
 import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
-import { computeLayout, sinks } from "@/lib/airsketch/layout";
+import { computeLayout, ROW_H, sinks } from "@/lib/airsketch/layout";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
 import { emptyDiagram, type Diagram, type NodeType, type ToolCall } from "@/lib/airsketch/types";
