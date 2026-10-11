@@ -69,9 +69,7 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
         selected && "ring-2 ring-ring ring-offset-2",
       )}
     >
-      {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
-      ))}
+      <SideHandles />
       <EquipmentImage node={n} />
       <div className="w-full truncate text-center font-mono text-sm font-semibold">
         {n.model ?? <span className="italic text-muted-foreground">model?</span>}
@@ -81,9 +79,6 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
         {n.type}
       </div>
       {n.locked && <div className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
-      {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`s${i}`} id={`s${i}`} type="source" position={Position.Right} style={{ top }} />
-      ))}
     </div>
   );
 }
