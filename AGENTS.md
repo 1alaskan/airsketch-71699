@@ -11,3 +11,4 @@
 
 - AirSketch AI runs in a TanStack server function (src/lib/airsketch/interpret.functions.ts) calling Claude via Lovable AI Gateway /v1/messages; keeps the key server-side and needs no Supabase.
 - Equipment models live in src/lib/airsketch/config.ts (KNOWN_MODELS); edit there so prompt and UI stay in sync.
+- Equipment photos are matched by name in modelImageUrl (src/lib/airsketch/config.ts): a shared photo is chosen by a name pattern checked before the per-model filename lookup, so one image can cover a whole family; keep new shared-photo rules there and drop files in public/equipment/.
