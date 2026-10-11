@@ -113,13 +113,17 @@ function Editor() {
     try {
       const raw = localStorage.getItem(STORAGE);
       if (raw) h.replace(normalizeDiagram({ ...emptyDiagram(), ...JSON.parse(raw) }));
+      const p = localStorage.getItem(STORAGE_PLANT);
+      if (p) setPlantPos(JSON.parse(p));
     } catch { /* ignore */ }
     loaded.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (loaded.current) localStorage.setItem(STORAGE, JSON.stringify(diagram));
-  }, [diagram]);
+    if (!loaded.current) return;
+    localStorage.setItem(STORAGE, JSON.stringify(diagram));
+    if (plantPos) localStorage.setItem(STORAGE_PLANT, JSON.stringify(plantPos));
+  }, [diagram, plantPos]);
 
   // React Flow nodes derived from the diagram
   const color = useMemo(() => pipeColor(), []);
@@ -134,7 +138,7 @@ function Editor() {
       className: addingFrom === n.id ? "adding-from" : "",
     }));
     const sinkIds = sinks(diagram);
-    if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
+    if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plantPos ?? plant, data: {}, draggable: !eraseMode, selectable: false });
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
     // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
     // tank with nitrogen going in) also outputs nitrogen, so its pipes stay green.
