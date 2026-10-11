@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { cn } from "@/lib/utils";
 import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
-import { computeLayout, ROW_H, sinks } from "@/lib/airsketch/layout";
+import { computeLayout, COL_W } from "@/lib/airsketch/layout";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
 import { emptyDiagram, type Diagram, type NodeType, type ToolCall } from "@/lib/airsketch/types";
@@ -34,7 +34,6 @@ import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 
 const STORAGE = "airsketch:diagram:v1";
-const STORAGE_PLANT = "airsketch:plant:v1";
 
 // A pipe's source handle must be a source-type dot (and target likewise). When a
 // drag starts on an "in" dot or mirrors an existing pipe, swap the handle id to
@@ -97,7 +96,6 @@ function Editor() {
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
   const [addingFrom, setAddingFrom] = useState<string | null>(null);
-  const [plantPos, setPlantPos] = useState<{ x: number; y: number } | null>(null); // user-dragged "To plant" spot
   const [log, setLog] = useState<LogEntry[]>([]);
   const [text, setText] = useState("");
   const [edgeDialog, setEdgeDialog] = useState(false);
@@ -113,8 +111,6 @@ function Editor() {
     try {
       const raw = localStorage.getItem(STORAGE);
       if (raw) h.replace(normalizeDiagram({ ...emptyDiagram(), ...JSON.parse(raw) }));
-      const p = localStorage.getItem(STORAGE_PLANT);
-      if (p) setPlantPos(JSON.parse(p));
     } catch { /* ignore */ }
     loaded.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -122,8 +118,7 @@ function Editor() {
   useEffect(() => {
     if (!loaded.current) return;
     localStorage.setItem(STORAGE, JSON.stringify(diagram));
-    if (plantPos) localStorage.setItem(STORAGE_PLANT, JSON.stringify(plantPos));
-  }, [diagram, plantPos]);
+  }, [diagram]);
 
   // React Flow nodes derived from the diagram
   const color = useMemo(() => pipeColor(), []);
