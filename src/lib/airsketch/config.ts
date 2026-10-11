@@ -18,15 +18,7 @@ export const KNOWN_MODELS: KnownModel[] = [
   { model: "Receiver Tank", type: "receiver" },
 ];
 
-export const NODE_TYPES: NodeType[] = [
-  "compressor",
-  "separator",
-  "filter",
-  "dryer",
-  "receiver",
-  "drain",
-  "other",
-];
+export const NODE_TYPES: NodeType[] = ["compressor", "separator", "filter", "dryer", "receiver", "drain", "other"];
 
 /** Image file under /public/equipment for a model, e.g. "DD50+" -> "DD50plus.png". */
 export function modelImageFile(model: string): string {
@@ -94,7 +86,7 @@ export const PHOTO_RULES: PhotoRule[] = [
     image: "/equipment/dryer.png",
   },
   {
-    rule: "Anything with tank in the description (receiver tank, wet tank) uses the tank photo.",
+    rule: "Anything with tank in the description (receiver tank, wet tank, dry tank) uses the tank photo.",
     match: /tank/i,
     image: "/equipment/tank.png",
   },
