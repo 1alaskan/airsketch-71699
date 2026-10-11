@@ -16,9 +16,10 @@ export const KNOWN_MODELS: KnownModel[] = [
   { model: "QDT", type: "filter" },
   { model: "WSD-25", type: "separator" },
   { model: "Tank", type: "receiver" },
+  { model: "To customer", type: "customer" },
 ];
 
-export const NODE_TYPES: NodeType[] = ["compressor", "separator", "filter", "dryer", "nitrogen", "receiver", "drain", "other"];
+export const NODE_TYPES: NodeType[] = ["compressor", "separator", "filter", "dryer", "nitrogen", "receiver", "drain", "customer", "other"];
 
 /** Every tank — wet, dry or receiver — is simply modelled as "Tank". */
 export const TANK_MODEL = "Tank";
