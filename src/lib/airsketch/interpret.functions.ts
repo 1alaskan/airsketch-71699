@@ -81,7 +81,7 @@ export const interpret = createServerFn({ method: "POST" })
     if (!key) return { ok: false, error: "AI is not configured." };
     const d = data.diagram;
     const context = {
-      nodes: (d?.nodes ?? []).map((n) => ({ id: n.id, type: n.type, model: n.model, label: n.label || undefined })),
+      nodes: (d?.nodes ?? []).map((n) => ({ id: n.id, type: n.type, model: n.model, label: n.label || undefined, notes: n.notes || undefined })),
       edges: (d?.edges ?? []).map((e) => ({ id: e.id, from: e.source, to: e.target, pipe_size_in: e.size })),
       most_recent_item: d?.lastRef ?? null,
     };
@@ -90,7 +90,7 @@ export const interpret = createServerFn({ method: "POST" })
     const messages: any[] = [
       {
         role: "user",
-        content: `Current diagram:\n${JSON.stringify(context)}\n\nUser said: "${data.utterance}"\n\nMake every tool call needed (add_node AND connect calls for any flow described). Reference nodes you add by model name.`,
+        content: `Current diagram:\n${JSON.stringify(context)}\n\nUser said: "${data.utterance}"\n\nMake every tool call needed (add_node AND connect calls for any flow described). Reference nodes you add by model name. If the user mentions how equipment is mounted or installed (e.g. "tank mounted"), put that in the node's notes.`,
       },
     ];
     const calls: ToolCall[] = [];
