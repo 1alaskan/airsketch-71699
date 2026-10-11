@@ -7,6 +7,7 @@ const BASE: Record<NodeType, number> = {
   dryer: 2,
   drain: 2,
   other: 2,
+  nitrogen: 3,
   receiver: 4,
 };
 

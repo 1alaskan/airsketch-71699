@@ -1,4 +1,4 @@
-import { isTankText, knownModelType, normalizeModel, NODE_TYPES, TANK_MODEL } from "./config";
+import { isNitrogenEquipment, isTankText, knownModelType, normalizeModel, NODE_TYPES, TANK_MODEL } from "./config";
 import type { DEdge, Diagram, DNode, NodeType, ToolCall } from "./types";
 
 export const nodeName = (n: DNode) => n.model || n.label || n.type;
@@ -25,6 +25,12 @@ function tankModel(n: { type: NodeType; model: string | null; label: string; not
   return TANK_MODEL;
 }
 
+/** A nitrogen generator is its own equipment type, whatever the AI or an older save file called it. */
+function nitrogenType(n: { type: NodeType; model: string | null; label: string; notes: string }): NodeType {
+  if (n.type !== "other") return n.type;
+  return isNitrogenEquipment(`${n.model ?? ""} ${n.label} ${n.notes}`) ? "nitrogen" : n.type;
+}
+
 /** Number every node 1..n in diagram order, so numbers stay gap-free. */
 function renumber(d: Diagram): Diagram {
   d.nodes.forEach((n, i) => (n.num = i + 1));
@@ -34,7 +40,7 @@ function renumber(d: Diagram): Diagram {
 /** Bring a diagram loaded from storage or a JSON file up to the current rules. */
 export function normalizeDiagram(d: Diagram): Diagram {
   renumber(d);
-  return { ...d, nodes: d.nodes.map((n) => ({ ...n, model: tankModel(n) })) };
+  return { ...d, nodes: d.nodes.map((n) => ({ ...n, type: nitrogenType(n), model: tankModel(n) })) };
 }
 
 export function resolveNode(d: Diagram, ref: unknown): DNode | undefined {
@@ -78,9 +84,10 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
     switch (name) {
       case "add_node": {
         const model = input.model ? String(input.model) : null;
-        const type = asType(input.type, knownModelType(model) ?? "other");
         const label = String(input.label ?? "");
         const notes = String(input.notes ?? "");
+        const base = asType(input.type, knownModelType(model) ?? "other");
+        const type = nitrogenType({ type: base, model, label, notes });
         const id = `n${d.seq}`;
         d.nodes.push({ id, type, model: tankModel({ type, model, label, notes }), label, notes, locked: false, num: d.nodes.length + 1 });
         d.seq++;
@@ -132,6 +139,7 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
         if ("type" in f) n.type = asType(f.type, n.type);
         if ("label" in f) n.label = String(f.label ?? "");
         if ("notes" in f) n.notes = String(f.notes ?? "");
+        n.type = nitrogenType(n);
         n.model = tankModel(n);
         d.lastRef = n.id;
         summary.push(`Updated ${nodeName(n)}.`);

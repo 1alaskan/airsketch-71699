@@ -18,7 +18,7 @@ export const KNOWN_MODELS: KnownModel[] = [
   { model: "Tank", type: "receiver" },
 ];
 
-export const NODE_TYPES: NodeType[] = ["compressor", "separator", "filter", "dryer", "receiver", "drain", "other"];
+export const NODE_TYPES: NodeType[] = ["compressor", "separator", "filter", "dryer", "nitrogen", "receiver", "drain", "other"];
 
 /** Every tank — wet, dry or receiver — is simply modelled as "Tank". */
 export const TANK_MODEL = "Tank";
@@ -173,6 +173,7 @@ const SYSTEM_RULES = [
 "If the user says 'it' or 'that line', refer to the most recently added or edited item.",
   "Every piece of equipment has a number shown on its card. When the user refers to equipment by that number ('connect 3 to the tank', 'delete 2', 'the pipe into 4'), use the number as the node reference; numbers match the blue circle on the card.",
   "Inserting: 'after 6 add X' / 'after component 6 add X' means add X, connect 6 to X, and re-route any pipes that left 6 so they now leave X (delete_edge each old pipe from 6, then connect X to that same target with the same size). 'before 6 add X' is the mirror. Always make the change — do not call note_unknown just because no model was given; add the node with model null and a label like 'Nitrogen generator'.",
+  "A nitrogen generator (also 'nitro gen', 'N2 generator', 'PSA generator') is equipment type 'nitrogen'.",
 ];
 
 export const SYSTEM_PROMPT = SYSTEM_RULES.join(" ");

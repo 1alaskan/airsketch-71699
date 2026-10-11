@@ -126,7 +126,7 @@ function Editor() {
     const sinkIds = sinks(diagram);
     if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
-    const nitrogenSources = new Set(diagram.nodes.filter((n) => isNitrogenEquipment(`${n.model ?? ""} ${n.label} ${n.notes}`)).map((n) => n.id));
+    const nitrogenSources = new Set(diagram.nodes.filter((n) => n.type === "nitrogen" || isNitrogenEquipment(`${n.model ?? ""} ${n.label} ${n.notes}`)).map((n) => n.id));
     const pipeAppearance = (source: string) => {
       const nitrogen = nitrogenSources.has(source);
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };

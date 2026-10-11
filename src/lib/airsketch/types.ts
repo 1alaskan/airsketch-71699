@@ -5,6 +5,7 @@ export type NodeType =
   | "separator"
   | "receiver"
   | "drain"
+  | "nitrogen"
   | "other";
 
 export interface DNode {
