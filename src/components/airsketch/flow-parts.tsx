@@ -47,7 +47,7 @@ function SideHandles() {
 
 export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
 export type PlantNodeT = Node<Record<string, never>, "plant">;
-export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean; offset?: number }, "pipe">;
 
 function EquipmentImage({ node }: { node: DNode }) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -94,7 +94,8 @@ export function PlantNode() {
 }
 
 export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
-  const [path, lx, ly] = getSmoothStepPath({ ...props, borderRadius: 10 });
+  const off = props.data?.offset ?? 0;
+  const [path, lx, ly] = getSmoothStepPath({ ...props, sourceY: props.sourceY + off, targetY: props.targetY + off, borderRadius: 10 });
   const size = props.data?.size ?? null;
   return (
     <>

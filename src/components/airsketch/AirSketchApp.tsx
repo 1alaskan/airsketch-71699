@@ -132,7 +132,7 @@ function Editor() {
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
     };
     const edges: PipeEdgeT[] = [
-      ...diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); return { id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? "s1", targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen }, selected: sel?.kind === "edge" && sel.id === e.id }; }),
+      ...diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const hasReverse = diagram.edges.some((r) => r.source === e.target && r.target === e.source); const offset = hasReverse && e.id > diagram.edges.find((r) => r.source === e.target && r.target === e.source)!.id ? 28 : 0; return { id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? "s1", targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; }),
       ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
     ];
     return { nodes, edges };
