@@ -116,11 +116,11 @@ function Editor() {
   const nitrogenColor = useMemo(() => pipeColor("--pipe-nitrogen"), []);
   const built = useMemo(() => {
     const { pos, plant } = computeLayout(diagram);
-    const nodes: Node[] = diagram.nodes.map((n) => ({
+    const nodes: Node[] = diagram.nodes.map((n, i) => ({
       id: n.id,
       type: "equipment",
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
-      data: { node: n },
+      data: { node: n, num: i + 1 },
       className: addingFrom === n.id ? "adding-from" : "",
     }));
     const sinkIds = sinks(diagram);

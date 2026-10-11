@@ -45,7 +45,7 @@ function SideHandles() {
   );
 }
 
-export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
+export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
 export type PlantNodeT = Node<Record<string, never>, "plant">;
 export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean; offset?: number }, "pipe">;
 
@@ -64,12 +64,17 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
   return (
     <div
       className={cn(
-        "animate-node-pop flex w-44 flex-col items-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
+        "animate-node-pop relative flex w-44 flex-col items-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
         missing ? "border-warning bg-warning-soft" : "border-border",
         selected && "ring-2 ring-ring ring-offset-2",
       )}
     >
       <SideHandles />
+      {data.num !== undefined && (
+        <div className="absolute left-1 top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1 font-mono text-xs font-bold text-primary-foreground">
+          {data.num}
+        </div>
+      )}
       <EquipmentImage node={n} />
       <div className="w-full truncate text-center font-mono text-sm font-semibold">
         {n.model ?? <span className="italic text-muted-foreground">model?</span>}
