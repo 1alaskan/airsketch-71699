@@ -248,7 +248,12 @@ function Editor() {
           const sp = pt.matrixTransform(path.getScreenCTM()!);
           const dx = Math.max(rect.left - sp.x, 0, sp.x - rect.right);
           const dy = Math.max(rect.top - sp.y, 0, sp.y - rect.bottom);
-          const dist = Math.hypot(dx, dy);
+          const boxDist = Math.hypot(dx, dy);
+          // When several pipes touch the box (parallel runs), the one closest
+          // to the machine's center is the one it was dropped on.
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const dist = boxDist === 0 ? Math.hypot(cx - sp.x, cy - sp.y) / 1000 : boxDist;
           if (dist < hitDist) {
             hitDist = dist;
             hitId = id;
