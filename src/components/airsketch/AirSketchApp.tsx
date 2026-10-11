@@ -34,6 +34,7 @@ import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 
 const STORAGE = "airsketch:diagram:v1";
+const STORAGE_PLANT = "airsketch:plant:v1";
 
 // A pipe's source handle must be a source-type dot (and target likewise). When a
 // drag starts on an "in" dot or mirrors an existing pipe, swap the handle id to
@@ -96,6 +97,7 @@ function Editor() {
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
   const [addingFrom, setAddingFrom] = useState<string | null>(null);
+  const [plantPos, setPlantPos] = useState<{ x: number; y: number } | null>(null); // user-dragged "To plant" spot
   const [log, setLog] = useState<LogEntry[]>([]);
   const [text, setText] = useState("");
   const [edgeDialog, setEdgeDialog] = useState(false);
@@ -111,13 +113,17 @@ function Editor() {
     try {
       const raw = localStorage.getItem(STORAGE);
       if (raw) h.replace(normalizeDiagram({ ...emptyDiagram(), ...JSON.parse(raw) }));
+      const p = localStorage.getItem(STORAGE_PLANT);
+      if (p) setPlantPos(JSON.parse(p));
     } catch { /* ignore */ }
     loaded.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (loaded.current) localStorage.setItem(STORAGE, JSON.stringify(diagram));
-  }, [diagram]);
+    if (!loaded.current) return;
+    localStorage.setItem(STORAGE, JSON.stringify(diagram));
+    if (plantPos) localStorage.setItem(STORAGE_PLANT, JSON.stringify(plantPos));
+  }, [diagram, plantPos]);
 
   // React Flow nodes derived from the diagram
   const color = useMemo(() => pipeColor(), []);
@@ -132,7 +138,7 @@ function Editor() {
       className: addingFrom === n.id ? "adding-from" : "",
     }));
     const sinkIds = sinks(diagram);
-    if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
+    if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plantPos ?? plant, data: {}, draggable: !eraseMode, selectable: false });
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
     // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
     // tank with nitrogen going in) also outputs nitrogen, so its pipes stay green.
@@ -154,7 +160,7 @@ function Editor() {
       ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
     ];
     return { nodes, edges };
-  }, [diagram, color, nitrogenColor, sel, addingFrom]);
+  }, [diagram, color, nitrogenColor, sel, addingFrom, plantPos, eraseMode]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   useEffect(() => {
@@ -219,7 +225,10 @@ function Editor() {
   const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
-    if (node.id === "__plant") return;
+    if (node.id === "__plant") {
+      setPlantPos({ x: node.position.x, y: node.position.y });
+      return;
+    }
     update((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
       if (n) Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
