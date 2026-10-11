@@ -135,7 +135,7 @@ function Editor() {
       ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
     ];
     return { nodes, edges };
-  }, [diagram, color, nitrogenColor, sel]);
+  }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   useEffect(() => {
@@ -226,6 +226,7 @@ function Editor() {
       return d;
     });
     if (newId) {
+      setAddingFrom(null);
       setSel({ kind: "edge", id: newId });
       toast("Pipe added — set its size in the editor.");
     }
