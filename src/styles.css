@@ -96,6 +96,15 @@
 .react-flow:has(.react-flow__connectionline) .react-flow__handle { opacity: 1; }
 .react-flow__node.adding-from .react-flow__handle { opacity: 1; }
 .react-flow__node.selected .react-flow__handle { opacity: 1; }
+.react-flow__node.pipe-end-edit .react-flow__handle { opacity: 1; }
+.react-flow__edge.selected .react-flow__edgeupdater {
+  fill: var(--card);
+  stroke: var(--pipe);
+  stroke-width: 2;
+  cursor: grab;
+}
+.react-flow__edge.selected.nitrogen-pipe .react-flow__edgeupdater { stroke: var(--pipe-nitrogen); }
+.react-flow__edgeupdater:active { cursor: grabbing; }
 .react-flow__handle:hover, .react-flow__handle.connectingfrom, .react-flow__handle.valid { transform: translate(-50%, -50%) scale(1.5) !important; }
 .react-flow__handle.react-flow__handle-left:hover, .react-flow__handle.react-flow__handle-right:hover { transform: translate(-50%, -50%) scale(1.5); }
 
