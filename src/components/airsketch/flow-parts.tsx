@@ -19,6 +19,32 @@ import { EquipmentIcon, PlantIcon } from "./icons";
 // three connection dots per side, at 20% / 50% / 80% of the card height
 export const HANDLE_SPOTS = ["20%", "50%", "80%"] as const;
 
+/** Connection dots on all four sides so pipes can run in any direction. */
+function SideHandles() {
+  return (
+    <>
+      {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
+      ))}
+      {HANDLE_SPOTS.map((top, i) => (
+        <Handle key={`s${i}`} id={`s${i}`} type="source" position={Position.Right} style={{ top }} />
+      ))}
+      {HANDLE_SPOTS.map((left, i) => (
+        <Handle key={`tt${i}`} id={`tt${i}`} type="target" position={Position.Top} style={{ left }} />
+      ))}
+      {HANDLE_SPOTS.map((left, i) => (
+        <Handle key={`st${i}`} id={`st${i}`} type="source" position={Position.Top} style={{ left }} />
+      ))}
+      {HANDLE_SPOTS.map((left, i) => (
+        <Handle key={`tb${i}`} id={`tb${i}`} type="target" position={Position.Bottom} style={{ left }} />
+      ))}
+      {HANDLE_SPOTS.map((left, i) => (
+        <Handle key={`sb${i}`} id={`sb${i}`} type="source" position={Position.Bottom} style={{ left }} />
+      ))}
+    </>
+  );
+}
+
 export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
 export type PlantNodeT = Node<Record<string, never>, "plant">;
 export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean }, "pipe">;
