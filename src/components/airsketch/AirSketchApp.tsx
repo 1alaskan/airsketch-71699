@@ -230,6 +230,32 @@ function Editor() {
   const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
+    // Find the pipe actually touched: measure the drop point against each
+    // rendered pipe path on screen, so parallel pipes are told apart.
+    let hitId: string | null = null;
+    let hitDist = Infinity;
+    const nodeEl = document.querySelector(`.react-flow__node[data-id="${node.id}"]`);
+    const rect = nodeEl?.getBoundingClientRect();
+    if (rect) {
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      for (const el of Array.from(document.querySelectorAll<SVGGElement>(".react-flow__edge"))) {
+        const id = el.getAttribute("data-id");
+        const path = el.querySelector<SVGPathElement>(".react-flow__edge-path");
+        if (!id || !path) continue;
+        const len = path.getTotalLength();
+        for (let i = 0; i <= 40; i++) {
+          const pt = path.getPointAtLength((len * i) / 40);
+          const sp = pt.matrixTransform(path.getScreenCTM()!);
+          const dist = Math.hypot(cx - sp.x, cy - sp.y);
+          if (dist < hitDist) {
+            hitDist = dist;
+            hitId = id;
+          }
+        }
+      }
+      if (hitDist > 70) hitId = null; // not actually on a pipe
+    }
     let splitMsg = "";
     update((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
@@ -237,35 +263,8 @@ function Editor() {
       Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
       // Dropping a node onto a pipe splits the pipe: the pipe is removed and
       // replaced by two pipes through the dropped node, keeping the size.
-      const cx = node.position.x + 110;
-      const cy = node.position.y + 90;
-      const centerOf = (id: string) => {
-        const p = d.nodes.find((x) => x.id === id);
-        if (!p) return null;
-        const b = built.nodes.find((x) => x.id === id);
-        const px = p.locked && p.x !== undefined ? p.x : b?.position.x;
-        const py = p.locked && p.y !== undefined ? p.y : b?.position.y;
-        return px === undefined || py === undefined ? null : { x: px + 110, y: py + 90 };
-      };
-      let best: { edge: (typeof d.edges)[number]; dist: number } | null = null;
-      for (const e of d.edges) {
-        if (e.source === node.id || e.target === node.id) continue;
-        const a = centerOf(e.source);
-        const b = centerOf(e.target);
-        if (!a || !b) continue;
-        // Distance from the dropped node's center to the pipe's straight run.
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const len2 = dx * dx + dy * dy || 1;
-        const t = Math.max(0, Math.min(1, ((cx - a.x) * dx + (cy - a.y) * dy) / len2));
-        if (t < 0.15 || t > 0.85) continue; // not between the two machines
-        const px = a.x + t * dx;
-        const py = a.y + t * dy;
-        const dist = Math.hypot(cx - px, cy - py);
-        if (dist < 110 && (!best || dist < best.dist)) best = { edge: e, dist };
-      }
-      if (best) {
-        const e = best.edge;
+      const e = hitId ? d.edges.find((x) => x.id === hitId) : undefined;
+      if (e && e.source !== node.id && e.target !== node.id) {
         d.edges = d.edges.filter((x) => x.id !== e.id);
         d.edges.push({ id: `e${d.seq++}`, source: e.source, target: node.id, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: "t1" });
         d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: "s1", targetHandle: e.targetHandle ?? "t1" });
