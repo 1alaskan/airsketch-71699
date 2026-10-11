@@ -3,7 +3,7 @@ import type { Diagram } from "./types";
 export type PipeBox = { x: number; y: number; w: number; h: number };
 
 /** Straight runs use a shared row/column where possible, never a diagonal. */
-export function straightPipeRoute(a: PipeBox, b: PipeBox): [string, number, number] {
+function directStraightPipeRoute(a: PipeBox, b: PipeBox): [string, number, number] {
   const ax = a.x + a.w / 2, ay = a.y + a.h / 2;
   const bx = b.x + b.w / 2, by = b.y + b.h / 2;
   const top = Math.max(a.y, b.y), bottom = Math.min(a.y + a.h, b.y + b.h);
@@ -32,6 +32,88 @@ export function straightPipeRoute(a: PipeBox, b: PipeBox): [string, number, numb
   const y2 = by >= ay ? b.y : b.y + b.h;
   const mid = (y1 + y2) / 2;
   return [`M ${ax} ${y1} L ${ax} ${mid} L ${bx} ${mid} L ${bx} ${y2}`, (ax + bx) / 2, mid];
+}
+
+type Point = { x: number; y: number };
+
+function blockedSegment(a: Point, b: Point, boxes: PipeBox[]): boolean {
+  return boxes.some((box) => a.x === b.x
+    ? a.x > box.x && a.x < box.x + box.w && Math.max(a.y, b.y) > box.y && Math.min(a.y, b.y) < box.y + box.h
+    : a.y > box.y && a.y < box.y + box.h && Math.max(a.x, b.x) > box.x && Math.min(a.x, b.x) < box.x + box.w);
+}
+
+/** Find a short square route around live equipment bounds, with breathing room. */
+export function straightPipeRoute(a: PipeBox, b: PipeBox, obstacles: PipeBox[] = []): [string, number, number] {
+  const direct = directStraightPipeRoute(a, b);
+  const points = [...direct[0].matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+  const padded = obstacles.map((box) => ({ x: box.x - 16, y: box.y - 16, w: box.w + 32, h: box.h + 32 }));
+  if (!points.slice(1).some((p, i) => {
+    const previous = points[i];
+    return previous ? blockedSegment(previous, p, padded) : false;
+  })) return direct;
+  const start = points[0], end = points.at(-1);
+  if (!start || !end) return direct;
+  const boxes = [...padded, a, b];
+  const xs = [...new Set([start.x, end.x, ...boxes.flatMap((r) => [r.x, r.x + r.w])])].sort((x, y) => x - y);
+  const ys = [...new Set([start.y, end.y, ...boxes.flatMap((r) => [r.y, r.y + r.h])])].sort((x, y) => x - y);
+  const grid = xs.flatMap((x) => ys.map((y) => ({ x, y })));
+  const startIndex = grid.findIndex((p) => p.x === start.x && p.y === start.y);
+  const endIndex = grid.findIndex((p) => p.x === end.x && p.y === end.y);
+  const initial = `${startIndex}:0`;
+  const costs = new Map<string, number>([[initial, 0]]);
+  const previous = new Map<string, string>();
+  const open = new Set([initial]);
+  let finished: string | undefined;
+  while (open.size) {
+    let key = "", best = Infinity;
+    for (const candidate of open) {
+      const cost = costs.get(candidate) ?? Infinity;
+      if (cost < best) { best = cost; key = candidate; }
+    }
+    open.delete(key);
+    const [indexText, dirText] = key.split(":");
+    const index = Number(indexText), dir = Number(dirText);
+    if (index === endIndex) { finished = key; break; }
+    const point = grid[index];
+    if (!point) continue;
+    const column = Math.floor(index / ys.length), row = index % ys.length;
+    const neighbors = [
+      ...(column > 0 ? [[index - ys.length, 1]] : []),
+      ...(column < xs.length - 1 ? [[index + ys.length, 1]] : []),
+      ...(row > 0 ? [[index - 1, 2]] : []),
+      ...(row < ys.length - 1 ? [[index + 1, 2]] : []),
+    ];
+    for (const [nextIndex, nextDir] of neighbors) {
+      if (nextIndex === undefined || nextDir === undefined) continue;
+      const next = grid[nextIndex];
+      if (!next || blockedSegment(point, next, boxes)) continue;
+      const cost = best + Math.abs(next.x - point.x) + Math.abs(next.y - point.y) + (dir && dir !== nextDir ? 24 : 0);
+      const nextKey = `${nextIndex}:${nextDir}`;
+      if (cost >= (costs.get(nextKey) ?? Infinity)) continue;
+      costs.set(nextKey, cost);
+      previous.set(nextKey, key);
+      open.add(nextKey);
+    }
+  }
+  // Overlapping cards can physically enclose an endpoint; do not draw through them.
+  if (!finished) return ["", direct[1], direct[2]];
+  const route: Point[] = [];
+  for (let key: string | undefined = finished; key; key = previous.get(key)) {
+    const point = grid[Number(key.split(":")[0])];
+    if (point) route.unshift(point);
+  }
+  const simplified = route.filter((p, i) => {
+    const before = route[i - 1], after = route[i + 1];
+    return !before || !after || !((before.x === p.x && p.x === after.x) || (before.y === p.y && p.y === after.y));
+  });
+  let longest = -1, lx = start.x, ly = start.y;
+  simplified.slice(1).forEach((p, i) => {
+    const before = simplified[i];
+    if (!before) return;
+    const length = Math.abs(p.x - before.x) + Math.abs(p.y - before.y);
+    if (length > longest) { longest = length; lx = (p.x + before.x) / 2; ly = (p.y + before.y) / 2; }
+  });
+  return [simplified.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" "), lx, ly];
 }
 
 /** Choose the side of the inserted card facing the other end of the pipe. */

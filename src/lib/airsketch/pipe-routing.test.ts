@@ -4,6 +4,24 @@ import { emptyDiagram } from "./types";
 
 describe("straightened pipes", () => {
   const a = { x: 0, y: 0, w: 176, h: 168 };
+  it.each([false, true])("routes around multiple obstacles without diagonal segments (reverse %s)", (reverse) => {
+    const b = { ...a, x: 900 };
+    const obstacles = [{ ...a, x: 300, y: -40, h: 280 }, { ...a, x: 570, y: -200, h: 300 }];
+    const path = straightPipeRoute(reverse ? b : a, reverse ? a : b, obstacles)[0];
+    expect(path).not.toBe("");
+    const points = [...path.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    points.slice(1).forEach((p, i) => {
+      const before = points[i];
+      if (!before) throw new Error("Missing segment");
+      expect(before[0] === p[0] || before[1] === p[1]).toBe(true);
+      for (const box of obstacles) {
+        const crosses = before[0] === p[0]
+          ? p[0] > box.x && p[0] < box.x + box.w && Math.max(before[1] ?? 0, p[1] ?? 0) > box.y && Math.min(before[1] ?? 0, p[1] ?? 0) < box.y + box.h
+          : p[1] > box.y && p[1] < box.y + box.h && Math.max(before[0] ?? 0, p[0] ?? 0) > box.x && Math.min(before[0] ?? 0, p[0] ?? 0) < box.x + box.w;
+        expect(crosses).toBe(false);
+      }
+    });
+  });
   it("uses a horizontal shared row for staggered equipment in both directions", () => {
     const b = { ...a, x: 400, y: 60 };
     expect(straightPipeRoute(a, b)[0]).toBe("M 176 114 L 400 114");
