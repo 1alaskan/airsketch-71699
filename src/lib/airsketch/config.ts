@@ -34,6 +34,7 @@ export function modelImageFile(model: string): string {
  * URL of the stock image for a piece of equipment.
  * Shared photos win over per-model files, checked in this order:
  * - "tank mounted" (model, label, notes or type) uses the compressor-on-tank photo
+ * - anything with "nitrogen"/"nitro"/"N2" (a nitrogen generator) uses the G compressor photo
  * - anything with "filter" uses one filter photo
  * - anything with "desiccant" (any spelling) uses the twin-tower desiccant dryer photo
  * - anything else with "dryer" (e.g. "refrigerated dryer", or type dryer) uses one dryer photo
@@ -46,6 +47,8 @@ export function modelImageUrl(model: string, extra = "", type = ""): string {
   const text = `${model} ${extra} ${type}`;
   if (/tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i.test(text))
     return "/equipment/tank-mounted.png";
+  // "nitrogen generator", "nitro gen", "N2 generator" and mishearings of them.
+  if (/\bnitro|\bn2[\s-]*gen/i.test(text)) return "/equipment/g.png";
   if (/filter/i.test(text)) return "/equipment/filter.png";
   // Tolerates "dessicant"/"desicant"/"desscant" spellings and mishearings.
   if (/d[ei]ss?i?c*c?ant/i.test(text)) return "/equipment/desiccant.png";
