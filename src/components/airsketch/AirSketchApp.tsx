@@ -248,17 +248,16 @@ function Editor() {
     if (!c.source || !c.target || c.source === c.target) return;
     let newId = "";
     update((d) => {
-      // Parallel pipes are allowed: any number of edges may run between the same pair.
+      // Parallel pipes are allowed: any number of edges may run between the same pair,
+      // each on exactly the dots it was dragged between.
       newId = `e${d.seq++}`;
-      // A return pipe mirrors the existing pipe's sides so the two run parallel.
-      const rev = d.edges.find((e) => e.source === c.target && e.target === c.source);
       d.edges.push({
         id: newId,
         source: c.source!,
         target: c.target!,
         size: null,
-        sourceHandle: rev ? (rev.targetHandle ?? "t1") : (c.sourceHandle ?? "s1"),
-        targetHandle: rev ? (rev.sourceHandle ?? "s1") : (c.targetHandle ?? "t1"),
+        sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
+        targetHandle: c.targetHandle ?? "t1",
       });
       d.lastRef = newId;
       return d;
@@ -275,7 +274,7 @@ function Editor() {
         Object.assign(e, {
           source: c.source,
           target: c.target,
-          sourceHandle: c.sourceHandle ?? "s1",
+          sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
           targetHandle: c.targetHandle ?? "t1",
         });
       return d;
