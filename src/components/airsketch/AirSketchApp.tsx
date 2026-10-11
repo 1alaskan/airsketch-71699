@@ -120,7 +120,7 @@ function Editor() {
       type: "equipment",
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n },
-      className: addingFrom === n.id ? "adding-from" : undefined,
+      className: addingFrom === n.id ? "adding-from" : "",
     }));
     const sinkIds = sinks(diagram);
     if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
