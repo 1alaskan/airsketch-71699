@@ -50,8 +50,8 @@ export interface PhotoRule {
   match: RegExp;
   /** The photo used, under /public/equipment. */
   image: string;
-  /** "text" checks model, label, notes and type; "model" checks the model name only. */
-  where?: "text" | "model";
+  /** "text" checks the description; "model" and "type" check only that field. */
+  where?: "text" | "model" | "type";
 }
 
 /**
@@ -61,6 +61,18 @@ export interface PhotoRule {
  * though it has no model number of its own.
  */
 export const PHOTO_RULES: PhotoRule[] = [
+  {
+    rule: "A receiver is always a tank, even when its notes mention a tank-mounted compressor.",
+    match: /^receiver$/i,
+    image: "/equipment/tank.png",
+    where: "type",
+  },
+  {
+    rule: "An item whose model is Tank uses the tank photo, even when its description mentions tank mounting.",
+    match: /^(?:(?:wet|dry|air|receiver)\s+)?tank$/i,
+    image: "/equipment/tank.png",
+    where: "model",
+  },
   {
     rule: "Anything tank mounted (a compressor sitting on a receiver) uses the compressor-on-tank photo.",
     match: /tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i,
@@ -123,7 +135,8 @@ export const PHOTO_RULES: PhotoRule[] = [
 export function modelImageUrl(model: string, extra = "", type = ""): string {
   const text = `${model} ${extra} ${type}`;
   for (const r of PHOTO_RULES) {
-    if (r.match.test(r.where === "model" ? model : text)) return r.image;
+    const subject = r.where === "model" ? model : r.where === "type" ? type : text;
+    if (r.match.test(subject)) return r.image;
   }
   if (!model.trim()) return "";
   return `/equipment/${encodeURIComponent(modelImageFile(model))}`;

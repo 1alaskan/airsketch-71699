@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { modelImageUrl } from "./config";
+
+describe("equipment photo priority", () => {
+  it("keeps receiver photos when notes mention tank-mounted equipment", () => {
+    expect(modelImageUrl("Tank", "Wet tank for a tank-mounted G11", "receiver")).toBe("/equipment/tank.png");
+    expect(modelImageUrl("", "Receiver beneath a tank-mounted compressor", "receiver")).toBe("/equipment/tank.png");
+    expect(modelImageUrl("Receiver Tank", "tank mounted", "receiver")).toBe("/equipment/tank.png");
+  });
+
+  it("keeps explicit tank models on the tank photo regardless of mounting notes", () => {
+    expect(modelImageUrl("Tank", "tank mounted", "other")).toBe("/equipment/tank.png");
+    expect(modelImageUrl("Dry tank", "mounted on a tank", "other")).toBe("/equipment/tank.png");
+  });
+
+  it("preserves the tank-mounted compressor override", () => {
+    expect(modelImageUrl("G11", "tank mounted", "compressor")).toBe("/equipment/tank-mounted.png");
+    expect(modelImageUrl("GA", "mounted on a tank", "compressor")).toBe("/equipment/tank-mounted.png");
+    expect(modelImageUrl("G11", "", "compressor")).toBe("/equipment/g.png");
+  });
+
+  it("preserves the other stock photo rules", () => {
+    expect(modelImageUrl("Tank", "Wet tank", "receiver")).toBe("/equipment/tank.png");
+    expect(modelImageUrl("QDT", "", "filter")).toBe("/equipment/qdt.png");
+    expect(modelImageUrl("DD50+", "", "filter")).toBe("/equipment/filter.png");
+    expect(modelImageUrl("", "desiccant dryer", "dryer")).toBe("/equipment/desiccant.png");
+  });
+});
