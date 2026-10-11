@@ -400,7 +400,13 @@ function Editor() {
     try {
       const data = JSON.parse(await f.text());
       if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error("Not an AirSketch file");
-      h.commit(normalizeDiagram({ ...emptyDiagram(), ...data }));
+      const saved = normalizeDiagram({ ...emptyDiagram(), ...data });
+      const { pos } = computeLayout(saved);
+      const boxes = new Map(saved.nodes.map((n) => {
+        const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id) ?? { x: 0, y: 0 };
+        return [n.id, { ...p, w: n.w ?? 176, h: n.h ?? 168 }] as const;
+      }));
+      h.commit(repairSplitJunctions(saved, boxes));
       toast.success("Diagram loaded");
     } catch (e) {
       toast.error("Couldn't load file", { description: e instanceof Error ? e.message : undefined });
