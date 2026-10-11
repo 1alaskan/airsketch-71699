@@ -181,7 +181,7 @@ function Editor() {
       const k = keyOf(e);
       return diagram.edges.filter((r) => keyOf(r) === k && !r.straight).findIndex((r) => r.id === e.id) * 24;
     };
-    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id }; });
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: toTargetHandle(e.targetHandle), type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
@@ -367,7 +367,7 @@ function Editor() {
           source: c.source,
           target: c.target,
           sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
-          targetHandle: c.targetHandle ?? "t1",
+          targetHandle: toTargetHandle(c.targetHandle),
           straight: undefined,
         });
       return d;
