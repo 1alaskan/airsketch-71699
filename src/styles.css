@@ -92,7 +92,9 @@
 .react-flow__edge-path { stroke: var(--pipe); stroke-width: 2.5; }
 .react-flow__edge.nitrogen-pipe .react-flow__edge-path { stroke: var(--pipe-nitrogen); }
 .react-flow__edge.selected .react-flow__edge-path { stroke-width: 4; }
-.react-flow__handle { background: var(--pipe); width: 8px; height: 8px; border: 2px solid var(--card); }
+.react-flow__handle { background: var(--pipe); width: 14px; height: 14px; border: 2px solid var(--card); cursor: crosshair; transition: transform 0.15s; }
+.react-flow__handle:hover, .react-flow__handle.connectingfrom, .react-flow__handle.valid { transform: translate(-50%, -50%) scale(1.5) !important; }
+.react-flow__handle.react-flow__handle-left:hover, .react-flow__handle.react-flow__handle-right:hover { transform: translate(-50%, -50%) scale(1.5); }
 
 @keyframes pulse-ring {
   0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--live) 50%, transparent); }
