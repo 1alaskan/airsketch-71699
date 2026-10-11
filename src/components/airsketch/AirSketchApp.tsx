@@ -134,7 +134,17 @@ function Editor() {
     const sinkIds = sinks(diagram);
     if (diagram.nodes.length) nodes.push({ id: "__plant", type: "plant", position: plant, data: {}, draggable: false, selectable: false });
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
+    // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
+    // tank with nitrogen going in) also outputs nitrogen, so its pipes stay green.
     const nitrogenSources = new Set(diagram.nodes.filter((n) => n.type === "nitrogen" || isNitrogenEquipment(`${n.model ?? ""} ${n.label} ${n.notes}`)).map((n) => n.id));
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const e of diagram.edges)
+        if (nitrogenSources.has(e.source) && !nitrogenSources.has(e.target)) {
+          nitrogenSources.add(e.target);
+          changed = true;
+        }
+    }
     const pipeAppearance = (source: string) => {
       const nitrogen = nitrogenSources.has(source);
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
