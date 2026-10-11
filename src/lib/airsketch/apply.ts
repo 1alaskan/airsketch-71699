@@ -43,7 +43,7 @@ export function resolveNode(d: Diagram, ref: unknown): DNode | undefined {
   if (!r) return undefined;
   if (/^(it|that|this)$/i.test(r) && d.lastRef) return d.nodes.find((n) => n.id === d.lastRef);
   // A bare number — "connect 3 to the tank", "delete 2" — means the numbered component.
-  const numMatch = r.match(/^(?:node|component|number|no\.?|#)?\s*(\d+)$/i);
+  const numMatch = r.match(/^(?:(?:node|component|unit|equipment|machine|number|item)s?\s*(?:number|no\.?|#)?|no\.?|#)?\s*(\d+)$/i);
   if (numMatch) {
     const byNum = d.nodes.find((n) => n.num === Number(numMatch[1]));
     if (byNum) return byNum;
