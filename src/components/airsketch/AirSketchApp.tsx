@@ -272,12 +272,18 @@ function Editor() {
       return d;
     });
   };
-  const addNode = () => {
+  const addNode = (type: NodeType = "other", label = "") => {
     const d = structuredClone(h.ref.current);
     const id = `n${d.seq++}`;
-    // stand alone: no pipes, dropped next to the "To plant" factory, pinned so it never joins the flow line
-    const { plant } = computeLayout(d);
-    d.nodes.push({ id, type: "other", model: null, label: "", notes: "", locked: true, x: plant.x, y: plant.y + ROW_H });
+    // stand alone: no pipes, dropped just right of the flow line, pinned so it never joins it
+    const { pos } = computeLayout(d);
+    let maxX = 0;
+    let maxY = 0;
+    for (const n of d.nodes) {
+      const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id);
+      if (p) { maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
+    }
+    d.nodes.push({ id, type, model: null, label, notes: "", locked: true, x: maxX + COL_W, y: maxY });
     d.lastRef = id;
     h.commit(d);
     setSel({ kind: "node", id });
@@ -378,7 +384,7 @@ function Editor() {
             connectionMode={ConnectionMode.Loose}
             connectionRadius={40}
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
-            onNodeClick={(_, n) => !eraseMode && n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
+            onNodeClick={(_, n) => !eraseMode && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={() => { setSel(null); setAddingFrom(null); }}
             selectionOnDrag={eraseMode}
@@ -417,7 +423,8 @@ function Editor() {
           </ReactFlow>
 
           <div className="absolute left-3 top-3 flex gap-2">
-            <Button size="sm" variant="secondary" className="shadow-sm" onClick={addNode}><Plus /> Node</Button>
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Node</Button>
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode("customer", "To customer")}><Plus /> Customer</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
             <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => setEraseMode((v) => !v)} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
