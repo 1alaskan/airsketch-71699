@@ -94,7 +94,8 @@ export function PlantNode() {
 }
 
 export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
-  const [path, lx, ly] = getSmoothStepPath({ ...props, borderRadius: 10 });
+  const off = props.data?.offset ?? 0;
+  const [path, lx, ly] = getSmoothStepPath({ ...props, sourceY: props.sourceY + off, targetY: props.targetY + off, borderRadius: 10 });
   const size = props.data?.size ?? null;
   return (
     <>
