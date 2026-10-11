@@ -230,11 +230,50 @@ function Editor() {
   const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
+    let splitMsg = "";
     update((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
-      if (n) Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
+      if (!n) return d;
+      Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
+      // Dropping a node onto a pipe splits the pipe: the pipe is removed and
+      // replaced by two pipes through the dropped node, keeping the size.
+      const cx = node.position.x + 110;
+      const cy = node.position.y + 90;
+      const centerOf = (id: string) => {
+        const p = d.nodes.find((x) => x.id === id);
+        if (!p) return null;
+        const b = built.nodes.find((x) => x.id === id);
+        const px = p.locked && p.x !== undefined ? p.x : b?.position.x;
+        const py = p.locked && p.y !== undefined ? p.y : b?.position.y;
+        return px === undefined || py === undefined ? null : { x: px + 110, y: py + 90 };
+      };
+      let best: { edge: (typeof d.edges)[number]; dist: number } | null = null;
+      for (const e of d.edges) {
+        if (e.source === node.id || e.target === node.id) continue;
+        const a = centerOf(e.source);
+        const b = centerOf(e.target);
+        if (!a || !b) continue;
+        // Distance from the dropped node's center to the pipe's straight run.
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((cx - a.x) * dx + (cy - a.y) * dy) / len2));
+        if (t < 0.15 || t > 0.85) continue; // not between the two machines
+        const px = a.x + t * dx;
+        const py = a.y + t * dy;
+        const dist = Math.hypot(cx - px, cy - py);
+        if (dist < 110 && (!best || dist < best.dist)) best = { edge: e, dist };
+      }
+      if (best) {
+        const e = best.edge;
+        d.edges = d.edges.filter((x) => x.id !== e.id);
+        d.edges.push({ id: `e${d.seq++}`, source: e.source, target: node.id, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: "t1" });
+        d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: "s1", targetHandle: e.targetHandle ?? "t1" });
+        splitMsg = "Pipe split — the machine now sits in the line.";
+      }
       return d;
     });
+    if (splitMsg) toast.success(splitMsg);
   };
   // Remember which machine the drag started on: in loose mode, a drag that starts on an "in" dot
   // comes back flipped, so we flip it again — the pipe always flows from where you started.
