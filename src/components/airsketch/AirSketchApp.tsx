@@ -260,10 +260,9 @@ function Editor() {
   const addNode = () => {
     const d = structuredClone(h.ref.current);
     const id = `n${d.seq++}`;
-    // stand alone: no pipes, pinned below the existing layout so it doesn't join the flow line
-    const { pos } = computeLayout(d);
-    const maxY = Math.max(0, ...[...pos.values()].map((p) => p.y));
-    d.nodes.push({ id, type: "other", model: null, label: "", notes: "", locked: true, x: 0, y: maxY + ROW_H });
+    // stand alone: no pipes, dropped next to the "To plant" factory, pinned so it never joins the flow line
+    const { plant } = computeLayout(d);
+    d.nodes.push({ id, type: "other", model: null, label: "", notes: "", locked: true, x: plant.x, y: plant.y + ROW_H });
     d.lastRef = id;
     h.commit(d);
     setSel({ kind: "node", id });
