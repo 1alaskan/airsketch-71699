@@ -45,7 +45,7 @@ function SideHandles() {
   );
 }
 
-export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
+export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
 export type PlantNodeT = Node<Record<string, never>, "plant">;
 export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean; offset?: number }, "pipe">;
 
@@ -70,6 +70,11 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
       )}
     >
       <SideHandles />
+      {data.num !== undefined && (
+        <div className="absolute left-1 top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1 font-mono text-xs font-bold text-primary-foreground">
+          {data.num}
+        </div>
+      )}
       <EquipmentImage node={n} />
       <div className="w-full truncate text-center font-mono text-sm font-semibold">
         {n.model ?? <span className="italic text-muted-foreground">model?</span>}
