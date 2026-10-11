@@ -377,7 +377,21 @@ function Editor() {
               setSel(null);
               toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
             }}
-            deleteKeyCode={null}
+            deleteKeyCode={["Backspace", "Delete"]}
+            onNodesDelete={(deleted) => {
+              const ids = deleted.map((n) => n.id).filter((id) => !id.startsWith("__"));
+              if (!ids.length) return;
+              update((d) => ids.reduce((acc, id) => removeNode(acc, id), d));
+              setSel((s) => (s && s.kind === "node" && ids.includes(s.id) ? null : s));
+              toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
+            }}
+            onEdgesDelete={(deleted) => {
+              const ids = deleted.map((e) => e.id).filter((id) => !id.startsWith("__"));
+              if (!ids.length) return;
+              update((d) => ({ ...d, edges: d.edges.filter((e) => !ids.includes(e.id)) }));
+              setSel((s) => (s && s.kind === "edge" && ids.includes(s.id) ? null : s));
+              toast("Pipe deleted. Undo to restore.");
+            }}
             minZoom={0.2}
             proOptions={{ hideAttribution: true }}
           >
