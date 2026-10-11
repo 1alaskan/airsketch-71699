@@ -221,7 +221,7 @@ function Editor() {
       toast("Pipe added — set its size in the editor.");
     }
   };
-  const onReconnect = (old: Edge, c: Connection) => {
+  const onReconnect = (old: { id: string }, c: Connection) => {
     if (old.id.startsWith("__") || !c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
     update((d) => {
       const e = d.edges.find((x) => x.id === old.id);
