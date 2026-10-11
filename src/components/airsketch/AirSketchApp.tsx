@@ -603,7 +603,6 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
 }) {
   const [model, setModel] = useState(node.model ?? "");
   const [notes, setNotes] = useState(node.notes);
-  const [label, setLabel] = useState(node.label);
 
   // Enter saves what you typed and closes the Equipment panel.
   // In Notes, Enter starts a new line — press Cmd/Ctrl+Enter there to save and close.
@@ -611,7 +610,6 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
     const m = model.trim();
     const f: Partial<Diagram["nodes"][number]> = {};
     if (m !== (node.model ?? "")) f.model = m || null;
-    if (label !== node.label) f.label = label;
     if (notes !== node.notes) f.notes = notes;
     if (Object.keys(f).length > 0) onChange(f);
   };
@@ -649,10 +647,6 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
               onClick={() => { setModel(m.model); onChange({ model: m.model, type: m.type }); }}>{m.model}</button>
           ))}
         </div>
-      </div>
-      <div className="space-y-1">
-        <Label className="text-xs">Label</Label>
-        <Input value={label} onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== node.label && onChange({ label })} />
       </div>
       <div className="space-y-1">
         <Label className="text-xs">Notes</Label>
