@@ -628,29 +628,27 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
   return (
     <div className="space-y-3" onKeyDown={finish}>
       <div className="space-y-1">
+        <Label className="text-xs">Type</Label>
+        <Select value={node.type} onValueChange={(v) => onChange({ type: v as NodeType })}>
+          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+          <SelectContent>{NODE_TYPES.map((t) => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1">
         <Label className="text-xs">Model</Label>
         <Input
-          list="known-models"
           value={model}
           placeholder="Unknown"
           onChange={(e) => setModel(e.target.value)}
           onBlur={() => model.trim() !== (node.model ?? "") && onChange({ model: model.trim() || null })}
           className="font-mono"
         />
-        <datalist id="known-models">{KNOWN_MODELS.map((m) => <option key={m.model} value={m.model} />)}</datalist>
         <div className="flex flex-wrap gap-1 pt-1">
           {KNOWN_MODELS.map((m) => (
             <button key={m.model} className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent", node.model === m.model && "border-primary bg-accent")}
               onClick={() => { setModel(m.model); onChange({ model: m.model, type: m.type }); }}>{m.model}</button>
           ))}
         </div>
-      </div>
-      <div className="space-y-1">
-        <Label className="text-xs">Type</Label>
-        <Select value={node.type} onValueChange={(v) => onChange({ type: v as NodeType })}>
-          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-          <SelectContent>{NODE_TYPES.map((t) => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}</SelectContent>
-        </Select>
       </div>
       <div className="space-y-1">
         <Label className="text-xs">Label</Label>
