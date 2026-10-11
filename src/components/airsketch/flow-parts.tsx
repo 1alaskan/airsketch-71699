@@ -11,7 +11,7 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { cn } from "@/lib/utils";
-import { modelImageFile } from "@/lib/airsketch/config";
+import { modelImageUrl } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
 import type { DNode } from "@/lib/airsketch/types";
 import { EquipmentIcon, PlantIcon } from "./icons";
