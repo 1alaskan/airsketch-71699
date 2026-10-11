@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { modelImageUrl } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
+import { straightPipeRoute } from "@/lib/airsketch/pipe-routing";
 import type { DNode } from "@/lib/airsketch/types";
 import { EquipmentIcon, PlantIcon } from "./icons";
 
@@ -128,16 +129,6 @@ function boxOf(n: ReturnType<typeof useInternalNode>): Box | null {
   if (!w || !h) return null;
   return { x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w, h };
 }
-/** Point where the ray from the box centre toward (tx, ty) leaves the box. */
-function edgePoint(b: Box, tx: number, ty: number) {
-  const cx = b.x + b.w / 2;
-  const cy = b.y + b.h / 2;
-  const dx = tx - cx;
-  const dy = ty - cy;
-  if (!dx && !dy) return { x: cx, y: cy };
-  const t = Math.min(dx ? b.w / 2 / Math.abs(dx) : Infinity, dy ? b.h / 2 / Math.abs(dy) : Infinity);
-  return { x: cx + dx * t, y: cy + dy * t };
-}
 
 export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   // Ends always sit on the dots; overlapping pipes get their middle run nudged
@@ -149,12 +140,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   let lx: number;
   let ly: number;
   if (props.data?.straight && sBox && tBox) {
-    // Straightened: one straight segment from card edge to card edge, along the centre line.
-    const a = edgePoint(sBox, tBox.x + tBox.w / 2, tBox.y + tBox.h / 2);
-    const b = edgePoint(tBox, sBox.x + sBox.w / 2, sBox.y + sBox.h / 2);
-    path = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
-    lx = (a.x + b.x) / 2;
-    ly = (a.y + b.y) / 2;
+    [path, lx, ly] = straightPipeRoute(sBox, tBox);
   } else if (props.data?.orthogonal) {
     [path, lx, ly] = getSmoothStepPath({
       ...props,
