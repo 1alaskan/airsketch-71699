@@ -136,11 +136,19 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   const off = props.data?.offset ?? 0;
   const sBox = boxOf(useInternalNode(props.source));
   const tBox = boxOf(useInternalNode(props.target));
+  const nodeLookup = useStore((state) => state.nodeLookup);
+  // Subscribe to live geometry as other equipment moves or resizes.
+  const geometry = useStore((state) => [...state.nodeLookup.values()].map((n) => `${n.id}:${n.internals.positionAbsolute.x},${n.internals.positionAbsolute.y},${n.measured?.width},${n.measured?.height}`).join(";"));
+  void geometry;
+  const obstacles = [...nodeLookup.values()].filter((n) => n.id !== props.source && n.id !== props.target).flatMap((n) => {
+    const box = boxOf(n);
+    return box ? [box] : [];
+  });
   let path: string;
   let lx: number;
   let ly: number;
   if (props.data?.straight && sBox && tBox) {
-    [path, lx, ly] = straightPipeRoute(sBox, tBox);
+    [path, lx, ly] = straightPipeRoute(sBox, tBox, obstacles);
   } else if (props.data?.orthogonal) {
     [path, lx, ly] = getSmoothStepPath({
       ...props,
