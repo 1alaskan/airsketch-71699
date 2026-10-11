@@ -740,7 +740,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
 
 const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
 
-function EdgeEditor({ label, size, onChange, onDelete, onDone }: { label: string; size: string | null; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void }) {
+function EdgeEditor({ label, size, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
   const [v, setV] = useState(size ?? "");
 
   // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
@@ -778,7 +778,8 @@ function EdgeEditor({ label, size, onChange, onDelete, onDone }: { label: string
           ))}
         </div>
       </div>
-      <div className="flex justify-end">
+      <div className="flex justify-between gap-2">
+        <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete pipe</Button>
       </div>
     </div>
