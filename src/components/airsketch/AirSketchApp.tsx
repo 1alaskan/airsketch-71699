@@ -14,7 +14,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Download, FileText, Image as ImageIcon, Mic, MicOff, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Undo2, Upload, X, Sparkles, Loader2,
+  Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Undo2, Upload, X, Sparkles, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,6 +82,8 @@ function Editor() {
   const h = useHistory();
   const { diagram } = h;
   const rf = useReactFlow();
+  const [eraseMode, setEraseMode] = useState(false);
+  const eraseSel = useRef<string[]>([]);
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
@@ -295,7 +297,7 @@ function Editor() {
         {/* Canvas */}
         <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]">
           <ReactFlow
-            className={cn(!dragging && "rf-auto")}
+            className={cn(!dragging && "rf-auto", eraseMode && "cursor-crosshair")}
             nodes={rfNodes}
             edges={built.edges}
             nodeTypes={nodeTypes}
@@ -304,9 +306,22 @@ function Editor() {
             onNodeDragStart={() => setDragging(true)}
             onNodeDragStop={onDragStop}
             onConnect={onConnect}
-            onNodeClick={(_, n) => n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
-            onEdgeClick={(_, e) => !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
+            onNodeClick={(_, n) => !eraseMode && n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
+            onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={() => setSel(null)}
+            selectionOnDrag={eraseMode}
+            panOnDrag={!eraseMode}
+            nodesDraggable={!eraseMode}
+            onSelectionChange={({ nodes }) => { eraseSel.current = nodes.map((n) => n.id).filter((id) => !id.startsWith("__")); }}
+            onSelectionEnd={() => {
+              if (!eraseMode) return;
+              const ids = eraseSel.current;
+              eraseSel.current = [];
+              if (!ids.length) return;
+              update((d) => ids.reduce((acc, id) => removeNode(acc, id), d));
+              setSel(null);
+              toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
+            }}
             deleteKeyCode={null}
             minZoom={0.2}
             proOptions={{ hideAttribution: true }}
@@ -318,7 +333,15 @@ function Editor() {
           <div className="absolute left-3 top-3 flex gap-2">
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={addNode}><Plus /> Node</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
+            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => setEraseMode((v) => !v)} aria-pressed={eraseMode}>
+              <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
+            </Button>
           </div>
+          {eraseMode && (
+            <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+              Drag a box over equipment to delete it
+            </div>
+          )}
 
           {diagram.nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
