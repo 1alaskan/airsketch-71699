@@ -134,6 +134,7 @@ function Editor() {
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n, num: n.num ?? i + 1 },
       className: addingFrom === n.id ? "adding-from" : "",
+      ...(n.w ? { width: n.w, height: n.h } : {}),
     }));
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
     // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
@@ -174,7 +175,27 @@ function Editor() {
       return built.nodes.map((n) => ({ ...n, selected: selected.has(n.id) }));
     });
   }, [built.nodes]);
-  const onNodesChange = useCallback((c: NodeChange[]) => setRfNodes((n) => applyNodeChanges(c, n)), []);
+  // manual edits
+  const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
+  const onNodesChange = useCallback(
+    (c: NodeChange[]) => {
+      setRfNodes((n) => applyNodeChanges(c, n));
+      // A finished corner-drag (resizing flips to false) is one undo step.
+      const done = c.filter((ch): ch is Extract<NodeChange, { type: "dimensions" }> => ch.type === "dimensions" && ch.resizing === false && !!ch.dimensions);
+      if (done.length)
+        update((d) => {
+          for (const ch of done) {
+            const n = d.nodes.find((x) => x.id === ch.id);
+            if (n && ch.dimensions) {
+              n.w = Math.round(ch.dimensions.width);
+              n.h = Math.round(ch.dimensions.height);
+            }
+          }
+          return d;
+        });
+    },
+    [update],
+  );
 
   // fit view as diagram grows
   const count = diagram.nodes.length;
@@ -227,7 +248,6 @@ function Editor() {
   };
 
   // manual edits
-  const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
     // Find the pipe actually touched: measure each rendered pipe path against
