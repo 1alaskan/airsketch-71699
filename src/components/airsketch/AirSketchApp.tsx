@@ -129,7 +129,7 @@ function Editor() {
       return { nitrogen, className: nitrogen ? "nitrogen-pipe" : "", markerEnd: nitrogen ? { ...marker, color: nitrogenColor } : marker };
     };
     const edges: PipeEdgeT[] = [
-      ...diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); return { id: e.id, source: e.source, target: e.target, type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen }, selected: sel?.kind === "edge" && sel.id === e.id }; }),
+      ...diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); return { id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? "s1", targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen }, selected: sel?.kind === "edge" && sel.id === e.id }; }),
       ...sinkIds.map((s) => { const appearance = pipeAppearance(s); return { id: `__p_${s}`, source: s, target: "__plant", type: "pipe" as const, ...appearance, data: { size: null, plant: true, nitrogen: appearance.nitrogen }, selectable: false }; }),
     ];
     return { nodes, edges };
@@ -211,7 +211,14 @@ function Editor() {
     update((d) => {
       if (!d.edges.some((e) => e.source === c.source && e.target === c.target)) {
         newId = `e${d.seq++}`;
-        d.edges.push({ id: newId, source: c.source!, target: c.target!, size: null });
+        d.edges.push({
+          id: newId,
+          source: c.source!,
+          target: c.target!,
+          size: null,
+          sourceHandle: c.sourceHandle ?? "s1",
+          targetHandle: c.targetHandle ?? "t1",
+        });
         d.lastRef = newId;
       }
       return d;
@@ -225,7 +232,13 @@ function Editor() {
     if (old.id.startsWith("__") || !c.source || !c.target || c.target === "__plant" || c.source === c.target) return;
     update((d) => {
       const e = d.edges.find((x) => x.id === old.id);
-      if (e) Object.assign(e, { source: c.source, target: c.target });
+      if (e)
+        Object.assign(e, {
+          source: c.source,
+          target: c.target,
+          sourceHandle: c.sourceHandle ?? "s1",
+          targetHandle: c.targetHandle ?? "t1",
+        });
       return d;
     });
   };
