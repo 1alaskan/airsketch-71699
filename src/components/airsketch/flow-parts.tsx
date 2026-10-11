@@ -18,7 +18,7 @@ import { EquipmentIcon, PlantIcon } from "./icons";
 
 export type EquipmentNodeT = Node<{ node: DNode }, "equipment">;
 export type PlantNodeT = Node<Record<string, never>, "plant">;
-export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean; nitrogen?: boolean }, "pipe">;
 
 function EquipmentImage({ node }: { node: DNode }) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -76,7 +76,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
           <div
             className={cn(
               "nodrag nopan pointer-events-auto absolute rounded border bg-card px-1.5 py-0.5 font-mono text-xs",
-              size ? "border-pipe/40 font-semibold text-pipe" : "italic text-muted-foreground",
+              size ? (props.data?.nitrogen ? "border-pipe-nitrogen/40 font-semibold text-pipe-nitrogen" : "border-pipe/40 font-semibold text-pipe") : "italic text-muted-foreground",
             )}
             style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }}
           >

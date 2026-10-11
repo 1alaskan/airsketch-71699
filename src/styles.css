@@ -32,6 +32,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-pipe: var(--pipe);
+  --color-pipe-nitrogen: var(--pipe-nitrogen);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-canvas: var(--canvas);
@@ -61,6 +62,7 @@
   --input: oklch(0.87 0.01 240);
   --ring: oklch(0.52 0.17 252);
   --pipe: oklch(0.55 0.17 250);
+  --pipe-nitrogen: oklch(0.55 0.16 145);
   --warning: oklch(0.78 0.16 80);
   --warning-soft: oklch(0.96 0.06 90);
   --canvas: oklch(0.985 0.003 240);
@@ -88,6 +90,7 @@
 .rf-auto .react-flow__node { transition: transform 350ms ease; }
 .react-flow__node.dragging { transition: none; }
 .react-flow__edge-path { stroke: var(--pipe); stroke-width: 2.5; }
+.react-flow__edge.nitrogen-pipe .react-flow__edge-path { stroke: var(--pipe-nitrogen); }
 .react-flow__edge.selected .react-flow__edge-path { stroke-width: 4; }
 .react-flow__handle { background: var(--pipe); width: 8px; height: 8px; border: 2px solid var(--card); }
 

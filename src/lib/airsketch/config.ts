@@ -31,6 +31,11 @@ export function modelImageFile(model: string): string {
   return model.replace(/\+/g, "plus").replace(/[^A-Za-z0-9\-_ ]/g, "") + ".png";
 }
 
+/** Shared nitrogen identification for equipment photos and outgoing pipe styling. */
+export function isNitrogenEquipment(text: string): boolean {
+  return /\bnitro|\bnitogran\b|\bnitogen\b|\bn2\b/i.test(text);
+}
+
 /**
  * URL of the stock image for a piece of equipment.
  * Shared photos win over per-model files, checked in this order:
@@ -50,7 +55,7 @@ export function modelImageUrl(model: string, extra = "", type = ""): string {
   if (/tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i.test(text))
     return "/equipment/tank-mounted.png";
   // "nitrogen generator", "nitro gen", "N2 generator" and mishearings of them.
-  if (/\bnitro|\bn2[\s-]*gen/i.test(text)) return "/equipment/g.png";
+  if (isNitrogenEquipment(text)) return "/equipment/g.png";
   // "QDT", "Q D T", "Q.D.T." and QDT sizes like "QDT12" — its own photo, not the generic filter one.
   if (/q[\s.\-_]*d[\s.\-_]*t/i.test(text)) return "/equipment/qdt.png";
   if (/filter/i.test(text)) return "/equipment/filter.png";
