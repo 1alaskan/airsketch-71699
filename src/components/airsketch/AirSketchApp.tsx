@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   Background,
   ConnectionMode,
@@ -440,6 +440,7 @@ function Editor() {
                   onDelete={() => { update((d) => removeNode(d, selNode.id)); setSel(null); }}
                   onUnlock={() => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) n.locked = false; return d; })}
                   onAddPipe={() => startAddPipe(selNode.id)}
+                  onDone={() => setSel(null)}
                 />
               )}
               {selEdge && (
@@ -542,18 +543,40 @@ function Editor() {
   );
 }
 
-function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe }: {
+function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
   node: Diagram["nodes"][number];
   onChange: (f: Partial<Diagram["nodes"][number]>) => void;
   onDelete: () => void;
   onUnlock: () => void;
   onAddPipe: () => void;
+  onDone: () => void;
 }) {
   const [model, setModel] = useState(node.model ?? "");
   const [notes, setNotes] = useState(node.notes);
   const [label, setLabel] = useState(node.label);
+
+  // Enter saves what you typed and closes the Equipment panel.
+  // In Notes, Enter starts a new line — press Cmd/Ctrl+Enter there to save and close.
+  const save = () => {
+    const m = model.trim();
+    const f: Partial<Diagram["nodes"][number]> = {};
+    if (m !== (node.model ?? "")) f.model = m || null;
+    if (label !== node.label) f.label = label;
+    if (notes !== node.notes) f.notes = notes;
+    if (Object.keys(f).length > 0) onChange(f);
+  };
+  const finish = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    const t = e.target as HTMLElement;
+    // Enter inside the Type dropdown opens or picks from it — don't close the panel.
+    if (t.getAttribute("role") === "combobox" || t.closest("[data-radix-popper-content-wrapper]")) return;
+    if (t.tagName === "TEXTAREA" && !(e.metaKey || e.ctrlKey)) return;
+    e.preventDefault();
+    save();
+    onDone();
+  };
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" onKeyDown={finish}>
       <div className="space-y-1">
         <Label className="text-xs">Model</Label>
         <Input
@@ -562,7 +585,6 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe }: {
           placeholder="Unknown"
           onChange={(e) => setModel(e.target.value)}
           onBlur={() => model.trim() !== (node.model ?? "") && onChange({ model: model.trim() || null })}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           className="font-mono"
         />
         <datalist id="known-models">{KNOWN_MODELS.map((m) => <option key={m.model} value={m.model} />)}</datalist>
