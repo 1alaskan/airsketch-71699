@@ -400,6 +400,7 @@ function Editor() {
                   onChange={(f) => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) Object.assign(n, f); d.lastRef = selNode.id; return d; })}
                   onDelete={() => { update((d) => removeNode(d, selNode.id)); setSel(null); }}
                   onUnlock={() => update((d) => { const n = d.nodes.find((x) => x.id === selNode.id); if (n) n.locked = false; return d; })}
+                  onAddPipe={() => startPipeDrag(selNode.id)}
                 />
               )}
               {selEdge && (
@@ -502,11 +503,12 @@ function Editor() {
   );
 }
 
-function NodeEditor({ node, onChange, onDelete, onUnlock }: {
+function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe }: {
   node: Diagram["nodes"][number];
   onChange: (f: Partial<Diagram["nodes"][number]>) => void;
   onDelete: () => void;
   onUnlock: () => void;
+  onAddPipe: () => void;
 }) {
   const [model, setModel] = useState(node.model ?? "");
   const [notes, setNotes] = useState(node.notes);
@@ -547,6 +549,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock }: {
         <Label className="text-xs">Notes</Label>
         <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== node.notes && onChange({ notes })} />
       </div>
+      <Button size="sm" variant="outline" className="w-full" onClick={onAddPipe}><Plus /> Add pipe — drag to another machine</Button>
       <div className="flex justify-between gap-2">
         {node.locked ? <Button size="sm" variant="ghost" onClick={onUnlock}>Auto-position</Button> : <span />}
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
