@@ -181,7 +181,23 @@ function Editor() {
       const k = keyOf(e);
       return diagram.edges.filter((r) => keyOf(r) === k && !r.straight).findIndex((r) => r.id === e.id) * 24;
     };
-    const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: toTargetHandle(e.targetHandle), type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id }; });
+    const edges: PipeEdgeT[] = diagram.edges.map((e) => {
+      const appearance = pipeAppearance(e.source);
+      const offset = laneOf(e);
+      const source = nodes.find((n) => n.id === e.source);
+      const target = nodes.find((n) => n.id === e.target);
+      let sourceHandle = toSourceHandle(e.sourceHandle);
+      let targetHandle = toTargetHandle(e.targetHandle);
+      // Straighten clears saved handles; its visible ends must still face each
+      // other, including return pipes, rather than using left-to-right defaults.
+      if (e.straight && source && target) {
+        const a = { ...source.position, w: source.width ?? 176, h: source.height ?? 168 };
+        const b = { ...target.position, w: target.width ?? 176, h: target.height ?? 168 };
+        sourceHandle = facingHandle(a, b, true);
+        targetHandle = facingHandle(b, a, false);
+      }
+      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
+    });
     return { nodes, edges };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
