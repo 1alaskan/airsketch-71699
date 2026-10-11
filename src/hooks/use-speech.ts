@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+const INTRO_TEXT =
+  "I'm listening. Talk me through the setup — for example: a G X five feeds a one inch line into the dryer, then a filter, then the tank.";
+
 /** Web Speech API with interim results; auto-sends after ~1s of silence. */
 export function useSpeech(onUtterance: (text: string) => void) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
+  const [intro, setIntro] = useState(false);
   const [interim, setInterim] = useState("");
   const recRef = useRef<any>(null);
   const wantRef = useRef(false);
@@ -11,6 +15,7 @@ export function useSpeech(onUtterance: (text: string) => void) {
   const interimRef = useRef("");
   const ignoreRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const introTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cbRef = useRef(onUtterance);
   cbRef.current = onUtterance;
 
