@@ -181,12 +181,12 @@ function Editor() {
     (c: NodeChange[]) => {
       setRfNodes((n) => applyNodeChanges(c, n));
       // A finished corner-drag (resizing flips to false) is one undo step.
-      const done = c.filter((ch) => ch.type === "dimensions" && ch.resizing === false && ch.dimensions);
+      const done = c.filter((ch): ch is Extract<NodeChange, { type: "dimensions" }> => ch.type === "dimensions" && ch.resizing === false && !!ch.dimensions);
       if (done.length)
         update((d) => {
           for (const ch of done) {
             const n = d.nodes.find((x) => x.id === ch.id);
-            if (n && ch.type === "dimensions" && ch.dimensions) {
+            if (n && ch.dimensions) {
               n.w = Math.round(ch.dimensions.width);
               n.h = Math.round(ch.dimensions.height);
             }
