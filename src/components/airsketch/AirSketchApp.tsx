@@ -230,31 +230,37 @@ function Editor() {
   const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
-    // Find the pipe actually touched: measure the drop point against each
-    // rendered pipe path on screen, so parallel pipes are told apart.
+    // Find the pipe actually touched: measure each rendered pipe path against
+    // the dropped node's whole box (not just its center), so the pipe that
+    // touches any part of the machine wins and parallel pipes are told apart.
     let hitId: string | null = null;
     let hitDist = Infinity;
     const nodeEl = document.querySelector(`.react-flow__node[data-id="${node.id}"]`);
     const rect = nodeEl?.getBoundingClientRect();
     if (rect) {
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
       for (const el of Array.from(document.querySelectorAll<SVGGElement>(".react-flow__edge"))) {
         const id = el.getAttribute("data-id");
         const path = el.querySelector<SVGPathElement>(".react-flow__edge-path");
         if (!id || !path) continue;
         const len = path.getTotalLength();
-        for (let i = 0; i <= 40; i++) {
-          const pt = path.getPointAtLength((len * i) / 40);
+        for (let i = 0; i <= 60; i++) {
+          const pt = path.getPointAtLength((len * i) / 60);
           const sp = pt.matrixTransform(path.getScreenCTM()!);
-          const dist = Math.hypot(cx - sp.x, cy - sp.y);
+          const dx = Math.max(rect.left - sp.x, 0, sp.x - rect.right);
+          const dy = Math.max(rect.top - sp.y, 0, sp.y - rect.bottom);
+          const boxDist = Math.hypot(dx, dy);
+          // When several pipes touch the box (parallel runs), the one closest
+          // to the machine's center is the one it was dropped on.
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const dist = boxDist === 0 ? Math.hypot(cx - sp.x, cy - sp.y) / 1000 : boxDist;
           if (dist < hitDist) {
             hitDist = dist;
             hitId = id;
           }
         }
       }
-      if (hitDist > 70) hitId = null; // not actually on a pipe
+      if (hitDist > 40) hitId = null; // not actually touching a pipe
     }
     let splitMsg = "";
     update((d) => {
