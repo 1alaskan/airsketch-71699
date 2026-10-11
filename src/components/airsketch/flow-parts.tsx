@@ -6,6 +6,7 @@ import {
   Handle,
   NodeResizer,
   Position,
+  useInternalNode,
   useNodeId,
   useStore,
   type EdgeProps,
@@ -55,7 +56,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; nitrogen?: boolean; offset?: number }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; nitrogen?: boolean; offset?: number; straight?: boolean }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
@@ -119,14 +120,42 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
   );
 }
 
+type Box = { x: number; y: number; w: number; h: number };
+function boxOf(n: ReturnType<typeof useInternalNode>): Box | null {
+  if (!n) return null;
+  const w = n.measured?.width ?? n.width ?? 0;
+  const h = n.measured?.height ?? n.height ?? 0;
+  if (!w || !h) return null;
+  return { x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w, h };
+}
+/** Point where the ray from the box centre toward (tx, ty) leaves the box. */
+function edgePoint(b: Box, tx: number, ty: number) {
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  const dx = tx - cx;
+  const dy = ty - cy;
+  if (!dx && !dy) return { x: cx, y: cy };
+  const t = Math.min(dx ? b.w / 2 / Math.abs(dx) : Infinity, dy ? b.h / 2 / Math.abs(dy) : Infinity);
+  return { x: cx + dx * t, y: cy + dy * t };
+}
+
 export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   // Ends always sit on the dots; overlapping pipes get their middle run nudged
   // sideways (perpendicular to the pipe) so parallel pipes draw as separate lines.
   const off = props.data?.offset ?? 0;
+  const sBox = boxOf(useInternalNode(props.source));
+  const tBox = boxOf(useInternalNode(props.target));
   let path: string;
   let lx: number;
   let ly: number;
-  if (off) {
+  if (props.data?.straight && sBox && tBox) {
+    // Straightened: one straight segment from card edge to card edge, along the centre line.
+    const a = edgePoint(sBox, tBox.x + tBox.w / 2, tBox.y + tBox.h / 2);
+    const b = edgePoint(tBox, sBox.x + sBox.w / 2, sBox.y + sBox.h / 2);
+    path = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
+    lx = (a.x + b.x) / 2;
+    ly = (a.y + b.y) / 2;
+  } else if (off) {
     const dx = props.targetX - props.sourceX;
     const dy = props.targetY - props.sourceY;
     const len = Math.hypot(dx, dy) || 1;
