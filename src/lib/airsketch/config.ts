@@ -50,6 +50,7 @@ export function modelImageUrl(model: string, extra = "", type = ""): string {
   if (/tank/i.test(model)) return "/equipment/tank.png";
   if (/(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d/i.test(model) || /\bG[ -]?series\b/i.test(model))
     return "/equipment/g.png";
+  if (!model.trim()) return "";
   return `/equipment/${encodeURIComponent(modelImageFile(model))}`;
 }
 
