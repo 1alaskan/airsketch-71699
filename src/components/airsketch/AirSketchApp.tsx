@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
+  ConnectionMode,
   Controls,
   MarkerType,
   ReactFlow,
@@ -345,6 +346,7 @@ function Editor() {
             onNodeDragStop={onDragStop}
             onConnect={onConnect}
             onReconnect={onReconnect}
+            connectionMode={ConnectionMode.Loose}
             connectionRadius={40}
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
             onNodeClick={(_, n) => !eraseMode && n.id !== "__plant" && setSel({ kind: "node", id: n.id })}
