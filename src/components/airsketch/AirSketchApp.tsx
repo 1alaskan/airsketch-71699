@@ -46,6 +46,13 @@ const toSourceHandle = (h: string | null | undefined) => {
   const side = m[1] ?? "s";
   return (SOURCE_AT[side] ?? side) + (m[2] ?? "1");
 };
+const TARGET_AT: Record<string, string> = { ls: "t", s: "rt", st: "tt", sb: "tb" };
+const toTargetHandle = (h: string | null | undefined) => {
+  const m = /^([a-z]+)(\d)$/.exec(h ?? "");
+  if (!m) return "t1";
+  const side = m[1] ?? "t";
+  return (TARGET_AT[side] ?? side) + (m[2] ?? "1");
+};
 
 interface LogEntry {
   id: number;
@@ -341,7 +348,7 @@ function Editor() {
         target: c.target!,
         size: null,
         sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
-        targetHandle: c.targetHandle ?? "t1",
+           targetHandle: toTargetHandle(c.targetHandle),
       });
       d.lastRef = newId;
       return d;
