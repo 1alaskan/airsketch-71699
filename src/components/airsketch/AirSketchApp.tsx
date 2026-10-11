@@ -34,6 +34,7 @@ import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 
 const STORAGE = "airsketch:diagram:v1";
+const STORAGE_PLANT = "airsketch:plant:v1";
 
 // A pipe's source handle must be a source-type dot (and target likewise). When a
 // drag starts on an "in" dot or mirrors an existing pipe, swap the handle id to
@@ -96,6 +97,7 @@ function Editor() {
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
   const [addingFrom, setAddingFrom] = useState<string | null>(null);
+  const [plantPos, setPlantPos] = useState<{ x: number; y: number } | null>(null); // user-dragged "To plant" spot
   const [log, setLog] = useState<LogEntry[]>([]);
   const [text, setText] = useState("");
   const [edgeDialog, setEdgeDialog] = useState(false);
