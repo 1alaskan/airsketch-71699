@@ -569,7 +569,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
     const t = e.target as HTMLElement;
     // Enter inside the Type dropdown opens or picks from it — don't close the panel.
-    if (t.getAttribute("role") === "combobox" || t.closest("[data-radix-popper-content-wrapper]")) return;
+    if (t.matches('button[role="combobox"]') || t.closest('[role="listbox"], [data-radix-popper-content-wrapper]')) return;
     if (t.tagName === "TEXTAREA" && !(e.metaKey || e.ctrlKey)) return;
     e.preventDefault();
     save();
