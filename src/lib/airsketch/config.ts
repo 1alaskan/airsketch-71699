@@ -107,8 +107,8 @@ export const PHOTO_RULES: PhotoRule[] = [
     image: "/equipment/tank.png",
   },
   {
-    rule: "Anything with a G-series model code (G11, GX-5, G-11, G-series) uses the G compressor photo.",
-    match: /(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d|\bG[ -]?series\b/i,
+    rule: "Anything with a G-series model code (G11, GX-5, G-11, GA, GA90, G-series) uses the G compressor photo.",
+    match: /(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d|\bG[ -]?series\b|\bGA\b/i,
     image: "/equipment/g.png",
     where: "model",
   },
