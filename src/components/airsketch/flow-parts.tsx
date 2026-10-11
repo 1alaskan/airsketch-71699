@@ -95,13 +95,28 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
 }
 
 export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
-  // Ends always sit on the dots; overlapping pipes only get their middle run nudged.
+  // Ends always sit on the dots; overlapping pipes get their middle run nudged
+  // sideways (perpendicular to the pipe) so parallel pipes draw as separate lines.
   const off = props.data?.offset ?? 0;
-  const [path, lx, ly] = getSmoothStepPath({
-    ...props,
-    borderRadius: 10,
-    ...(off ? { offset: 20 + off, centerX: (props.sourceX + props.targetX) / 2 + off, centerY: (props.sourceY + props.targetY) / 2 + off } : {}),
-  });
+  let path: string;
+  let lx: number;
+  let ly: number;
+  if (off) {
+    const dx = props.targetX - props.sourceX;
+    const dy = props.targetY - props.sourceY;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / len) * off;
+    const ny = (dx / len) * off;
+    const x1 = props.sourceX + dx * 0.35 + nx;
+    const y1 = props.sourceY + dy * 0.35 + ny;
+    const x2 = props.sourceX + dx * 0.65 + nx;
+    const y2 = props.sourceY + dy * 0.65 + ny;
+    path = `M ${props.sourceX} ${props.sourceY} L ${x1} ${y1} L ${x2} ${y2} L ${props.targetX} ${props.targetY}`;
+    lx = (x1 + x2) / 2;
+    ly = (y1 + y2) / 2;
+  } else {
+    [path, lx, ly] = getSmoothStepPath({ ...props, borderRadius: 10 });
+  }
   const size = props.data?.size ?? null;
   return (
     <>
