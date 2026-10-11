@@ -115,8 +115,11 @@ export function useSpeech(onUtterance: (text: string) => void) {
     const utter = new SpeechSynthesisUtterance(INTRO_TEXT);
     utter.rate = 1.05;
     utter.lang = "en-US";
-    const voice = pickUsVoice(synth);
-    if (voice) utter.voice = voice;
+    try {
+      const voice = pickUsVoice(synth);
+      if (voice) utter.voice = voice;
+    } catch { /* voice list unusable — fall back to the browser's default */ }
+
 
     let opened = false;
     const open = () => {
