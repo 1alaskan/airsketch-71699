@@ -389,17 +389,19 @@ function Editor() {
             <div className="flex items-center gap-3">
               <Button
                 size="icon"
-                variant={speech.listening ? "destructive" : "default"}
+                variant={speech.listening || speech.intro ? "destructive" : "default"}
                 className={cn("h-12 w-12 shrink-0 rounded-full", speech.listening && "animate-listening")}
                 onClick={speech.toggle}
                 disabled={!speech.supported}
-                aria-label={speech.listening ? "Stop listening" : "Start listening"}
+                aria-label={speech.listening || speech.intro ? "Stop listening" : "Start listening"}
               >
-                {speech.listening ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+                {speech.listening || speech.intro ? <MicOff className="size-5" /> : <Mic className="size-5" />}
               </Button>
               <div className="min-w-0 flex-1 text-sm">
                 {!speech.supported ? (
                   <span className="text-muted-foreground">Voice isn't supported in this browser. Type below.</span>
+                ) : speech.intro ? (
+                  <span className="flex items-center gap-2 font-medium text-live"><span className="h-2 w-2 animate-pulse rounded-full bg-live" /> Get ready…</span>
                 ) : speech.listening ? (
                   <span className="flex items-center gap-2 font-medium text-live"><span className="h-2 w-2 animate-pulse rounded-full bg-live" /> Listening…</span>
                 ) : (
