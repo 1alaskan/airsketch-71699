@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { facingHandle, repairSplitJunctions } from "./pipe-routing";
+import { facingHandle, repairSplitJunctions, straightPipeRoute } from "./pipe-routing";
 import { emptyDiagram } from "./types";
+
+describe("straightened pipes", () => {
+  const a = { x: 0, y: 0, w: 176, h: 168 };
+  it("uses a horizontal shared row for staggered equipment in both directions", () => {
+    const b = { ...a, x: 400, y: 60 };
+    expect(straightPipeRoute(a, b)[0]).toBe("M 176 114 L 400 114");
+    expect(straightPipeRoute(b, a)[0]).toBe("M 400 114 L 176 114");
+  });
+  it("uses a vertical shared column for staggered equipment", () => {
+    expect(straightPipeRoute(a, { ...a, x: 60, y: 400 })[0]).toBe("M 118 168 L 118 400");
+  });
+  it.each([[400, 400], [-400, 400], [400, -400], [100, 400]])("never draws diagonal segments with separated equipment (%s, %s)", (x, y) => {
+    const path = straightPipeRoute(a, { ...a, x, y })[0];
+    const points = [...path.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    points.slice(1).forEach((p, i) => {
+      const previous = points[i];
+      expect(previous && (previous[0] === p[0] || previous[1] === p[1])).toBe(true);
+    });
+  });
+});
 
 describe("inserted pipe connection sides", () => {
   const middle = { x: 300, y: 300, w: 176, h: 168 };
