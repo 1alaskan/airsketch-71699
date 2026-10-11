@@ -69,7 +69,7 @@ function resolveEdge(d: Diagram, ref: unknown): DEdge | undefined {
 
 /** Apply tool calls in order. Returns the new diagram and plain-English summaries. */
 export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Diagram; summary: string[] } {
-  let d: Diagram = structuredClone(start);
+  let d: Diagram = renumber(structuredClone(start));
   const summary: string[] = [];
 
   for (const call of calls) {
