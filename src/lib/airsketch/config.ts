@@ -170,7 +170,8 @@ const SYSTEM_RULES = [
   "Speech transcripts contain errors; correct obvious mishearings and snap model names to the known list (e.g. 'GX five' becomes GX-5, 'G eleven' becomes G11, 'F X thirty one N' becomes FX31N, 'D D fifty plus' becomes DD50+, 'W S D twenty five' becomes WSD-25).",
   "Interpret 'one inch' as 1 inch and 'half inch' as 1/2 inch.",
   "If the user says 'add another' of something, create a new node of that model.",
-  "If the user says 'it' or 'that line', refer to the most recently added or edited item.",
+"If the user says 'it' or 'that line', refer to the most recently added or edited item.",
+  "Every piece of equipment has a number shown on its card. When the user refers to equipment by that number ('connect 3 to the tank', 'delete 2', 'the pipe into 4'), use the number as the node reference; numbers match the blue circle on the card.",
 ];
 
 export const SYSTEM_PROMPT = SYSTEM_RULES.join(" ");
