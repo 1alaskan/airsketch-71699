@@ -470,6 +470,7 @@ function Editor() {
                   size={selEdge.size}
                   onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
+                  onDone={() => setSel(null)}
                 />
               )}
             </div>
@@ -641,17 +642,41 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
 
 const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
 
-function EdgeEditor({ label, size, onChange, onDelete }: { label: string; size: string | null; onChange: (s: string | null) => void; onDelete: () => void }) {
+function EdgeEditor({ label, size, onChange, onDelete, onDone }: { label: string; size: string | null; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void }) {
   const [v, setV] = useState(size ?? "");
+
+  // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
+  const save = () => {
+    const m = v.trim();
+    if (m !== (size ?? "")) onChange(m || null);
+  };
+  const finish = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    const t = e.target as HTMLElement;
+    const chip = t.closest("button[data-size]");
+    // Enter while sitting on a size chip: apply that size, then close.
+    if (chip) {
+      e.preventDefault();
+      const s = chip.getAttribute("data-size");
+      if (s) { setV(s); onChange(s); }
+      onDone();
+      return;
+    }
+    // Other buttons (Delete pipe) keep their normal Enter behaviour.
+    if (t.tagName === "BUTTON") return;
+    e.preventDefault();
+    save();
+    onDone();
+  };
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" onKeyDown={finish}>
       <p className="font-mono text-xs text-muted-foreground">{label}</p>
       <div className="space-y-1">
         <Label className="text-xs">Pipe size (inches)</Label>
-        <Input value={v} placeholder="Unknown" className="font-mono" onChange={(e) => setV(e.target.value)} onBlur={() => onChange(v.trim() || null)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+        <Input value={v} placeholder="Unknown" className="font-mono" onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (size ?? "") && onChange(v.trim() || null)} />
         <div className="flex flex-wrap gap-1 pt-1">
           {SIZES.map((s) => (
-            <button key={s} className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent", size === s && "border-primary bg-accent")} onClick={() => { setV(s); onChange(s); }}>{formatSize(s)}</button>
+            <button key={s} data-size={s} className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent", size === s && "border-primary bg-accent")} onClick={() => { setV(s); onChange(s); }}>{formatSize(s)}</button>
           ))}
         </div>
       </div>
