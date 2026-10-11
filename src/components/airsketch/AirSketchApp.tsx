@@ -267,8 +267,8 @@ function Editor() {
       if (best) {
         const e = best.edge;
         d.edges = d.edges.filter((x) => x.id !== e.id);
-        d.edges.push({ id: `e${d.seq++}`, source: e.source, target: node.id, size: e.size, sourceHandle: e.sourceHandle, targetHandle: "t1" });
-        d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: "s1", targetHandle: e.targetHandle });
+        d.edges.push({ id: `e${d.seq++}`, source: e.source, target: node.id, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: "t1" });
+        d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: "s1", targetHandle: e.targetHandle ?? "t1" });
         splitMsg = "Pipe split — the machine now sits in the line.";
       }
       return d;
