@@ -239,6 +239,8 @@ function Editor() {
       setAddingFrom(null);
       setSel({ kind: "edge", id: newId });
       toast("Pipe added — set its size in the editor.");
+    } else {
+      toast("Those two are already piped that way.");
     }
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
