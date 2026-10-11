@@ -96,7 +96,7 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
 
 export function PlantNode() {
   return (
-    <div className="flex w-28 flex-col items-center gap-1 rounded-md border-2 border-dashed border-steel/40 bg-muted px-2 py-3">
+    <div className="flex w-28 cursor-grab flex-col items-center gap-1 rounded-md border-2 border-dashed border-steel/40 bg-muted px-2 py-3 active:cursor-grabbing">
       <SideHandles />
       <PlantIcon className="h-10 w-10 text-steel" />
       <div className="text-xs font-semibold uppercase tracking-wider text-steel">To plant</div>
