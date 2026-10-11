@@ -161,8 +161,9 @@ function Editor() {
       return a < b ? `${a}|${b}` : `${b}|${a}`;
     };
     const laneOf = (e: (typeof diagram.edges)[number]) => {
+      if (e.straight) return 0;
       const k = keyOf(e);
-      return diagram.edges.filter((r) => keyOf(r) === k).findIndex((r) => r.id === e.id) * 24;
+      return diagram.edges.filter((r) => keyOf(r) === k && !r.straight).findIndex((r) => r.id === e.id) * 24;
     };
     const edges: PipeEdgeT[] = diagram.edges.map((e) => { const appearance = pipeAppearance(e.source); const offset = laneOf(e); return { id: e.id, source: e.source, target: e.target, sourceHandle: toSourceHandle(e.sourceHandle ?? "s1"), targetHandle: e.targetHandle ?? "t1", type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset }, selected: sel?.kind === "edge" && sel.id === e.id }; });
     return { nodes, edges };
@@ -562,7 +563,7 @@ function Editor() {
                   label={`${nodeName(diagram.nodes.find((n) => n.id === selEdge.source)!)} → ${nodeName(diagram.nodes.find((n) => n.id === selEdge.target)!)}`}
                   size={selEdge.size}
                   onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
-                  onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.sourceHandle = undefined; e.targetHandle = undefined; } return d; })}
+                  onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.sourceHandle = undefined; e.targetHandle = undefined; e.straight = true; } return d; })}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
                   onDone={() => setSel(null)}
                 />

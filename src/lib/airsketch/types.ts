@@ -32,6 +32,7 @@ export interface DEdge {
   size: string | null;
   sourceHandle?: string | undefined;
   targetHandle?: string | undefined;
+  straight?: boolean | undefined;
 }
 
 export interface Question {
