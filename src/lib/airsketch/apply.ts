@@ -1,4 +1,4 @@
-import { knownModelType, normalizeModel, NODE_TYPES } from "./config";
+import { isTankText, knownModelType, normalizeModel, NODE_TYPES, TANK_MODEL } from "./config";
 import type { DEdge, Diagram, DNode, NodeType, ToolCall } from "./types";
 
 export const nodeName = (n: DNode) => n.model || n.label || n.type;
@@ -17,6 +17,17 @@ function cleanSize(v: unknown): string | null {
 function asType(v: unknown, fallback: NodeType): NodeType {
   const s = String(v ?? "").toLowerCase();
   return (NODE_TYPES as string[]).includes(s) ? (s as NodeType) : fallback;
+}
+
+/** A tank is always modelled as "Tank", whatever the AI or an older save file called it. */
+function tankModel(n: { type: NodeType; model: string | null; label: string; notes: string }): string | null {
+  if (n.type !== "receiver" && !isTankText(`${n.model ?? ""} ${n.label} ${n.notes}`)) return n.model;
+  return TANK_MODEL;
+}
+
+/** Bring a diagram loaded from storage or a JSON file up to the current rules. */
+export function normalizeDiagram(d: Diagram): Diagram {
+  return { ...d, nodes: d.nodes.map((n) => ({ ...n, model: tankModel(n) })) };
 }
 
 export function resolveNode(d: Diagram, ref: unknown): DNode | undefined {
@@ -55,8 +66,10 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
       case "add_node": {
         const model = input.model ? String(input.model) : null;
         const type = asType(input.type, knownModelType(model) ?? "other");
+        const label = String(input.label ?? "");
+        const notes = String(input.notes ?? "");
         const id = `n${d.seq}`;
-        d.nodes.push({ id, type, model, label: String(input.label ?? ""), notes: String(input.notes ?? ""), locked: false });
+        d.nodes.push({ id, type, model: tankModel({ type, model, label, notes }), label, notes, locked: false });
         d.seq++;
         d.lastRef = id;
         summary.push(`Added ${model ?? "unknown-model"} ${type}.`);
@@ -106,6 +119,7 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
         if ("type" in f) n.type = asType(f.type, n.type);
         if ("label" in f) n.label = String(f.label ?? "");
         if ("notes" in f) n.notes = String(f.notes ?? "");
+        n.model = tankModel(n);
         d.lastRef = n.id;
         summary.push(`Updated ${nodeName(n)}.`);
         break;
@@ -157,12 +171,12 @@ export function removeNode(d: Diagram, id: string): Diagram {
 /** Hardcoded demo operations (no AI needed). */
 export const SAMPLE_CALLS: ToolCall[] = [
   { name: "add_node", input: { type: "compressor", model: "GX-5", label: "" } },
-  { name: "add_node", input: { type: "receiver", model: null, label: "Wet tank" } },
+  { name: "add_node", input: { type: "receiver", model: "Tank", label: "Wet tank" } },
   { name: "add_node", input: { type: "dryer", model: "FX31N", label: "" } },
   { name: "add_node", input: { type: "filter", model: "DD50+", label: "" } },
-  { name: "add_node", input: { type: "receiver", model: "Receiver Tank", label: "Dry tank" } },
+  { name: "add_node", input: { type: "receiver", model: "Tank", label: "Dry tank" } },
   { name: "connect", input: { from: "GX-5", to: "Wet tank", pipe_size_in: "1" } },
   { name: "connect", input: { from: "Wet tank", to: "FX31N", pipe_size_in: null } },
   { name: "connect", input: { from: "FX31N", to: "DD50+", pipe_size_in: null } },
-  { name: "connect", input: { from: "DD50+", to: "Receiver Tank", pipe_size_in: null } },
+  { name: "connect", input: { from: "DD50+", to: "Dry tank", pipe_size_in: null } },
 ];
