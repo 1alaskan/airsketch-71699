@@ -6,6 +6,8 @@ import {
   Handle,
   NodeResizer,
   Position,
+  useNodeId,
+  useStore,
   type EdgeProps,
   type Node,
   type NodeProps,
