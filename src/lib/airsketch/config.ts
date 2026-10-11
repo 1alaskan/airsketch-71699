@@ -11,6 +11,7 @@ export const KNOWN_MODELS: KnownModel[] = [
   { model: "G11", type: "compressor" },
   { model: "FX31N", type: "dryer" },
   { model: "DD50+", type: "filter" },
+  { model: "QDT", type: "filter" },
   { model: "WSD-25", type: "separator" },
   { model: "Receiver Tank", type: "receiver" },
 ];
@@ -35,6 +36,7 @@ export function modelImageFile(model: string): string {
  * Shared photos win over per-model files, checked in this order:
  * - "tank mounted" (model, label, notes or type) uses the compressor-on-tank photo
  * - anything with "nitrogen"/"nitro"/"N2" (a nitrogen generator) uses the G compressor photo
+ * - anything with "QDT" (a QDT filter) uses the QDT filter photo
  * - anything with "filter" uses one filter photo
  * - anything with "desiccant" (any spelling) uses the twin-tower desiccant dryer photo
  * - anything else with "dryer" (e.g. "refrigerated dryer", or type dryer) uses one dryer photo
@@ -49,6 +51,8 @@ export function modelImageUrl(model: string, extra = "", type = ""): string {
     return "/equipment/tank-mounted.png";
   // "nitrogen generator", "nitro gen", "N2 generator" and mishearings of them.
   if (/\bnitro|\bn2[\s-]*gen/i.test(text)) return "/equipment/g.png";
+  // "QDT", "Q D T", "Q.D.T." and QDT sizes like "QDT12" — its own photo, not the generic filter one.
+  if (/q[\s.\-_]*d[\s.\-_]*t/i.test(text)) return "/equipment/qdt.png";
   if (/filter/i.test(text)) return "/equipment/filter.png";
   // Tolerates "dessicant"/"desicant"/"desscant" spellings and mishearings.
   if (/d[ei]ss?i?c*c?ant/i.test(text)) return "/equipment/desiccant.png";
