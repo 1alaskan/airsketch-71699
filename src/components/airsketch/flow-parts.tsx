@@ -56,7 +56,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; nitrogen?: boolean; offset?: number; straight?: boolean }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
@@ -155,6 +155,15 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     path = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
     lx = (a.x + b.x) / 2;
     ly = (a.y + b.y) / 2;
+  } else if (props.data?.orthogonal) {
+    [path, lx, ly] = getSmoothStepPath({
+      ...props,
+      borderRadius: 0,
+      ...(off ? {
+        centerX: (props.sourceX + props.targetX) / 2 + off,
+        centerY: (props.sourceY + props.targetY) / 2 + off,
+      } : {}),
+    });
   } else if (off) {
     const dx = props.targetX - props.sourceX;
     const dy = props.targetY - props.sourceY;

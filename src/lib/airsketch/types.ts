@@ -33,6 +33,8 @@ export interface DEdge {
   sourceHandle?: string | undefined;
   targetHandle?: string | undefined;
   straight?: boolean | undefined;
+  /** Split pipes use only horizontal/vertical runs, never diagonal lanes. */
+  orthogonal?: boolean | undefined;
 }
 
 export interface Question {
