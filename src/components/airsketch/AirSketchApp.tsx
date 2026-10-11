@@ -346,6 +346,24 @@ function Editor() {
     return () => window.removeEventListener("keydown", k);
   }, [h]);
 
+  // Enter closes an open Equipment/Pipe panel even when nothing was edited —
+  // unless a field, button, dropdown or dialog is the thing that owns the keypress.
+  useEffect(() => {
+    if (!sel) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      const t = e.target as HTMLElement | null;
+      if (!t) return;
+      if (t.closest('input, textarea, select, button, a[href], [role="combobox"], [role="listbox"], [role="menuitem"], [data-radix-popper-content-wrapper]')) return;
+      if (document.querySelector('[role="listbox"], [data-radix-popper-content-wrapper], [role="dialog"]')) return;
+      e.preventDefault();
+      setSel(null);
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [sel]);
+
+
   const selNode = sel?.kind === "node" ? diagram.nodes.find((n) => n.id === sel.id) : undefined;
   const selEdge = sel?.kind === "edge" ? diagram.edges.find((e) => e.id === sel.id) : undefined;
 
