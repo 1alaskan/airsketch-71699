@@ -6,6 +6,8 @@ import {
   Handle,
   NodeResizer,
   Position,
+  useNodeId,
+  useStore,
   type EdgeProps,
   type Node,
   type NodeProps,
@@ -55,6 +57,20 @@ function SideHandles() {
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
 export type PipeEdgeT = Edge<{ size: string | null; nitrogen?: boolean; offset?: number }, "pipe">;
 
+// Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
+const BASE_W = 176;
+const BASE_H = 168;
+
+/** Live scale factor: how much bigger (or smaller) the card is than default. */
+function useCardScale() {
+  const id = useNodeId();
+  const w = useStore((st) => (id ? st.nodeLookup.get(id)?.measured?.width ?? 0 : 0));
+  const h = useStore((st) => (id ? st.nodeLookup.get(id)?.measured?.height ?? 0 : 0));
+  if (!w || !h) return 1;
+  // min() keeps the scaled content inside the card even for one-sided drags.
+  return Math.min(w / BASE_W, h / BASE_H);
+}
+
 function EquipmentImage({ node }: { node: DNode }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes}`, node.type) || null;
@@ -68,10 +84,11 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
   const n = data.node;
   const isCustomer = n.type === "customer";
   const missing = !n.model && !isCustomer;
+  const s = useCardScale();
   return (
     <div
       className={cn(
-        "animate-node-pop relative flex h-full w-full min-w-44 flex-col items-center justify-center gap-1 rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
+        "animate-node-pop relative flex h-full w-full min-w-44 flex-col items-center justify-center overflow-hidden rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
         isCustomer ? "border-dashed border-steel/40 bg-muted" : missing ? "border-warning bg-warning-soft" : "border-border",
         selected && "ring-2 ring-ring ring-offset-2",
       )}
@@ -79,19 +96,25 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
       <NodeResizer isVisible={selected} minWidth={140} minHeight={140} lineClassName="!border-primary/40" handleClassName="!h-2.5 !w-2.5 !rounded-sm !border-primary !bg-card" />
       <SideHandles />
       {data.num !== undefined && (
-        <div className="absolute left-1 top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1 font-mono text-xs font-bold text-primary-foreground">
+        <div className="absolute left-1 top-1 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1 font-mono text-xs font-bold text-primary-foreground">
           {data.num}
         </div>
       )}
-      {isCustomer ? <PlantIcon className="h-28 w-28 text-steel" /> : <EquipmentImage node={n} />}
-      <div className="w-full truncate text-center font-mono text-sm font-semibold">
-        {n.model ?? (isCustomer ? (n.label || "To customer") : <span className="italic text-muted-foreground">model?</span>)}
+      {/* Content lives in a fixed base layout that scales with the card, so the
+          picture, model and label text grow proportionally when resized. */}
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+        <div className="flex flex-col items-center gap-1" style={{ width: BASE_W - 16, transform: `scale(${s})` }}>
+          {isCustomer ? <PlantIcon className="h-28 w-28 text-steel" /> : <EquipmentImage node={n} />}
+          <div className="w-full truncate text-center font-mono text-sm font-semibold">
+            {n.model ?? (isCustomer ? (n.label || "To customer") : <span className="italic text-muted-foreground">model?</span>)}
+          </div>
+          <div className="text-center text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            {isCustomer ? "customer" : n.label ? `${n.label} · ` : ""}
+            {!isCustomer && n.type}
+          </div>
+        </div>
       </div>
-      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        {isCustomer ? "customer" : n.label ? `${n.label} · ` : ""}
-        {!isCustomer && n.type}
-      </div>
-      {n.locked && <div className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
+      {n.locked && <div className="absolute right-1 top-1 z-10 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
     </div>
   );
 }
