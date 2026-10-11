@@ -13,3 +13,4 @@
 - Equipment models live in src/lib/airsketch/config.ts (KNOWN_MODELS); edit there so prompt and UI stay in sync.
 - Equipment photos are matched by name in modelImageUrl (src/lib/airsketch/config.ts): a shared photo is chosen by a name pattern checked before the per-model filename lookup, so one image can cover a whole family; keep new shared-photo rules there and drop files in public/equipment/.
 - Derive nitrogen pipe styling from the source equipment using the shared isNitrogenEquipment matcher, including virtual plant outlets, so edits and loaded diagrams stay consistent without storing color on edges.
+- Stock photos in public/equipment/ are stored trimmed to the product (near-white and transparent borders cropped) so the equipment fills the card; trim any new photo the same way before adding it, and keep the rendered size in one place — the image box in EquipmentImage (src/components/airsketch/flow-parts.tsx).
