@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Undo2, Upload, X, Sparkles, Loader2,
+  Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Undo2, Upload, X, Sparkles, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -562,6 +562,7 @@ function Editor() {
                   label={`${nodeName(diagram.nodes.find((n) => n.id === selEdge.source)!)} → ${nodeName(diagram.nodes.find((n) => n.id === selEdge.target)!)}`}
                   size={selEdge.size}
                   onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
+                  onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.sourceHandle = undefined; e.targetHandle = undefined; } return d; })}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
                   onDone={() => setSel(null)}
                 />
@@ -740,7 +741,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
 
 const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
 
-function EdgeEditor({ label, size, onChange, onDelete, onDone }: { label: string; size: string | null; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void }) {
+function EdgeEditor({ label, size, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
   const [v, setV] = useState(size ?? "");
 
   // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
@@ -778,7 +779,8 @@ function EdgeEditor({ label, size, onChange, onDelete, onDone }: { label: string
           ))}
         </div>
       </div>
-      <div className="flex justify-end">
+      <div className="flex justify-between gap-2">
+        <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete pipe</Button>
       </div>
     </div>

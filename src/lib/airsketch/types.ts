@@ -30,8 +30,8 @@ export interface DEdge {
   source: string;
   target: string;
   size: string | null;
-  sourceHandle?: string;
-  targetHandle?: string;
+  sourceHandle?: string | undefined;
+  targetHandle?: string | undefined;
 }
 
 export interface Question {
