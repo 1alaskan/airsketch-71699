@@ -234,7 +234,7 @@ function Editor() {
     try {
       const data = JSON.parse(await f.text());
       if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error("Not an AirSketch file");
-      h.commit({ ...emptyDiagram(), ...data });
+      h.commit(normalizeDiagram({ ...emptyDiagram(), ...data }));
       toast.success("Diagram loaded");
     } catch (e) {
       toast.error("Couldn't load file", { description: e instanceof Error ? e.message : undefined });
