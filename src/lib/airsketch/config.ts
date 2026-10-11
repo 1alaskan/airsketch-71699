@@ -40,6 +40,7 @@ export function isNitrogenEquipment(text: string): boolean {
  * URL of the stock image for a piece of equipment.
  * Shared photos win over per-model files, checked in this order:
  * - "tank mounted" (model, label, notes or type) uses the compressor-on-tank photo
+ * - anything with "needle valve" (any spelling) uses the needle valve photo
  * - anything with "nitrogen"/"nitro"/"N2" (a nitrogen generator) uses the G compressor photo
  * - anything with "QDT" (a QDT filter) uses the QDT filter photo
  * - anything with "filter" uses one filter photo
@@ -54,6 +55,9 @@ export function modelImageUrl(model: string, extra = "", type = ""): string {
   const text = `${model} ${extra} ${type}`;
   if (/tank[\s-]?mount|mount(?:ed)?[\s-]+(?:on|onto)[\s-]+(?:a[\s-]+)?tank|on[\s-]tank/i.test(text))
     return "/equipment/tank-mounted.png";
+  // "needle valve" and the misspellings/mishearings a transcript produces for it.
+  if (/\b(?:needle|needel|neeldle|nedle|needl|nidle|neadle)[\s\-]*valv/i.test(text))
+    return "/equipment/needle-valve.png";
   // "nitrogen generator", "nitro gen", "N2 generator" and mishearings of them.
   if (isNitrogenEquipment(text)) return "/equipment/g.png";
   // "QDT", "Q D T", "Q.D.T." and QDT sizes like "QDT12" — its own photo, not the generic filter one.
