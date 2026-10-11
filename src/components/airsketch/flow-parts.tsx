@@ -24,9 +24,9 @@ function EquipmentImage({ node }: { node: DNode }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes}`, node.type) || null;
   if (src && failed !== src) {
-    return <img src={src} alt="" className="h-24 w-24 object-contain" onError={() => setFailed(src)} draggable={false} />;
+    return <img src={src} alt="" className="h-28 w-28 object-contain" onError={() => setFailed(src)} draggable={false} />;
   }
-  return <EquipmentIcon type={node.type} className="h-24 w-24 text-steel" />;
+  return <EquipmentIcon type={node.type} className="h-28 w-28 text-steel" />;
 }
 
 export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
