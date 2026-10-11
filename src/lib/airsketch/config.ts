@@ -30,9 +30,16 @@ export function modelImageFile(model: string): string {
   return model.replace(/\+/g, "plus").replace(/[^A-Za-z0-9\-_ ]/g, "") + ".png";
 }
 
-/** URL of the stock image for a model. Anything with "tank" in the name shares one tank photo. */
+/**
+ * URL of the stock image for a model.
+ * Shared photos, checked first:
+ * - anything with "tank" in the name uses one tank photo
+ * - anything with a G-series model code (G11, GX-5, G-11, G-series) uses one G compressor photo
+ */
 export function modelImageUrl(model: string): string {
   if (/tank/i.test(model)) return "/equipment/tank.png";
+  if (/(^|[^A-Za-z])G[A-Z]{0,2}[ -]?\d/i.test(model) || /\bG[ -]?series\b/i.test(model))
+    return "/equipment/g.png";
   return `/equipment/${encodeURIComponent(modelImageFile(model))}`;
 }
 
