@@ -250,6 +250,26 @@ function Editor() {
     h.commit(d);
     setSel({ kind: "node", id });
   };
+  // "Add pipe": close the editor and start a connection drag from the node's middle-right dot
+  const startPipeDrag = (nodeId: string) => {
+    setSel(null);
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`.react-flow__node[data-id="${nodeId}"] .react-flow__handle-right[data-handleid="s1"]`);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          clientX: r.left + r.width / 2,
+          clientY: r.top + r.height / 2,
+          button: 0,
+          pointerId: 1,
+          isPrimary: true,
+        }),
+      );
+    });
+  };
 
   // save / load / export
   const fileBase = (diagram.title || "airsketch").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "airsketch";
