@@ -22,7 +22,7 @@ export type PipeEdgeT = Edge<{ size: string | null; plant?: boolean }, "pipe">;
 
 function EquipmentImage({ node }: { node: DNode }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const src = node.model ? modelImageUrl(node.model, `${node.label} ${node.notes}`) : null;
+  const src = node.model ? modelImageUrl(node.model, `${node.label} ${node.notes}`, node.type) : null;
   if (src && failed !== src) {
     return <img src={src} alt="" className="h-14 w-14 object-contain" onError={() => setFailed(src)} draggable={false} />;
   }
