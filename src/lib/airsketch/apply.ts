@@ -56,7 +56,7 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
         const model = input.model ? String(input.model) : null;
         const type = asType(input.type, knownModelType(model) ?? "other");
         const id = `n${d.seq}`;
-        d.nodes.push({ id, type, model, label: String(input.label ?? ""), notes: "", locked: false });
+        d.nodes.push({ id, type, model, label: String(input.label ?? ""), notes: String(input.notes ?? ""), locked: false });
         d.seq++;
         d.lastRef = id;
         summary.push(`Added ${model ?? "unknown-model"} ${type}.`);

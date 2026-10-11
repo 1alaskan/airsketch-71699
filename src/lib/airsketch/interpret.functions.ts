@@ -17,6 +17,7 @@ const TOOLS = [
         type: { type: "string", enum: nodeTypeEnum },
         model: { type: ["string", "null"], description: "Model name, or null if not stated." },
         label: { type: "string", description: "Optional short label." },
+        notes: { type: "string", description: "Optional mounting or installation detail exactly as the user said it, e.g. 'tank mounted'." },
       },
       required: ["type", "model"],
     },
