@@ -48,12 +48,15 @@ export interface DText {
   y: number;
 }
 
-/** End of a free dotted line: grounded on a pipe (edge + fraction t along it) or free at x/y. */
+/** End of a free dotted line: grounded on a pipe (edge + fraction t along it),
+ *  docked on an equipment dot (node + handle), or free at x/y. */
 export interface DLineEnd {
   x: number;
   y: number;
   edge?: string | undefined;
   t?: number | undefined;
+  node?: string | undefined;
+  handle?: string | undefined;
 }
 
 /** Standalone dotted line with two grounding points; not a pipe, not equipment. */

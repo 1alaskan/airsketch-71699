@@ -5,13 +5,21 @@ import type { DLine, DLineEnd } from "@/lib/airsketch/types";
 type Pt = { x: number; y: number };
 const SNAP_PX = 26;
 
-/** Position of an end: ends grounded on a pipe follow that pipe's drawn path. */
-function resolveEnd(end: DLineEnd): Pt {
+/** Position of an end: grounded ends follow their pipe's drawn path or their equipment dot. */
+function resolveEnd(end: DLineEnd, toFlow: (s: Pt) => Pt): Pt {
   if (end.edge && end.t !== undefined) {
     const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(end.edge)}"] .react-flow__edge-path`);
     if (path) {
       const p = path.getPointAtLength(path.getTotalLength() * end.t);
       return { x: p.x, y: p.y };
+    }
+  }
+  if (end.node) {
+    const sel = `.react-flow__node[data-id="${CSS.escape(end.node)}"] .react-flow__handle${end.handle ? `[data-handleid="${CSS.escape(end.handle)}"]` : ""}`;
+    const h = document.querySelector<HTMLElement>(sel);
+    if (h) {
+      const r = h.getBoundingClientRect();
+      return toFlow({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
     }
   }
   return { x: end.x, y: end.y };
@@ -38,7 +46,12 @@ function snapEnd(p: Pt, zoom: number, toFlow: (s: Pt) => Pt): DLineEnd {
     const r = el.getBoundingClientRect();
     const q = toFlow({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
     const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (d < bestD) { bestD = d; best = { x: q.x, y: q.y }; }
+    if (d < bestD) {
+      bestD = d;
+      const node = el.closest(".react-flow__node")?.getAttribute("data-id") ?? undefined;
+      const handle = el.getAttribute("data-handleid") ?? undefined;
+      best = { x: q.x, y: q.y, node, handle };
+    }
   }
   return best ?? { x: p.x, y: p.y };
 }
@@ -66,8 +79,9 @@ export function DottedLines({ lines, nitrogenEdges, selectedId, version, onSelec
   useLayoutEffect(() => {
     let raf = 0;
     const run = () => {
+      const toFlow = (s: Pt) => rf.screenToFlowPosition(s);
       const next: Record<string, { a: Pt; b: Pt }> = {};
-      for (const l of lines) next[l.id] = { a: resolveEnd(l.a), b: resolveEnd(l.b) };
+      for (const l of lines) next[l.id] = { a: resolveEnd(l.a, toFlow), b: resolveEnd(l.b, toFlow) };
       setPos(next);
     };
     run();
@@ -161,8 +175,8 @@ export function DottedLines({ lines, nitrogenEdges, selectedId, version, onSelec
             <g key={l.id} data-line-id={l.id}>
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={14} style={{ pointerEvents: "stroke", cursor: "move" }} onPointerDown={(e) => begin(l, "body", e)} />
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={sel ? "var(--primary)" : ink} strokeWidth={2.5} strokeDasharray="6 5" strokeLinecap="round" />
-              {end(a, "a", !live && !!l.a.edge)}
-              {end(b, "b", !live && !!l.b.edge)}
+              {end(a, "a", !live && (!!l.a.edge || !!l.a.node))}
+              {end(b, "b", !live && (!!l.b.edge || !!l.b.node))}
             </g>
           );
         })}
