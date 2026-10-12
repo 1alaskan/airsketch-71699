@@ -829,7 +829,7 @@ function Editor() {
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
             onNodeClick={(_, n) => !eraseMode && n.type !== "textbox" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
-            onPaneClick={() => { setSel(null); setAddingFrom(null); setLineSel(null); }}
+            onPaneClick={(e) => { pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); setSel(null); setAddingFrom(null); setLineSel(null); }}
             selectionOnDrag={eraseMode || selectMode}
             panOnDrag={!eraseMode && !selectMode}
             nodesDraggable={!eraseMode}
