@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES } from "@/lib/airsketch/config";
+import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES, TYPE_LABELS } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, COL_W } from "@/lib/airsketch/layout";
 import { facingHandle, repairSplitJunctions } from "@/lib/airsketch/pipe-routing";
@@ -706,7 +706,7 @@ function Editor() {
       <AddEdgeDialog
         open={edgeDialog}
         onOpenChange={setEdgeDialog}
-        nodes={diagram.nodes.map((n) => ({ id: n.id, name: `${nodeName(n)} (${n.id})` }))}
+        nodes={[...diagram.nodes].sort((a, b) => (a.num ?? 0) - (b.num ?? 0)).map((n) => ({ id: n.id, num: n.num, type: TYPE_LABELS[n.type] ?? n.type }))}
         onAdd={(source, target, size) => update((d) => { const id = `e${d.seq++}`; d.edges.push({ id, source, target, size }); d.lastRef = id; return d; })}
       />
     </div>
@@ -843,7 +843,7 @@ function EdgeEditor({ label, size, onChange, onDelete, onDone, onStraighten }: {
 }
 
 function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
-  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; name: string }[]; onAdd: (s: string, t: string, size: string | null) => void;
+  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; num?: number; type: string }[]; onAdd: (s: string, t: string, size: string | null) => void;
 }) {
   const [s, setS] = useState("");
   const [t, setT] = useState("");
@@ -858,7 +858,14 @@ function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
               <Label className="text-xs">{l as string}</Label>
               <Select value={v as string} onValueChange={set as (v: string) => void}>
                 <SelectTrigger><SelectValue placeholder="Choose equipment" /></SelectTrigger>
-                <SelectContent>{nodes.map((n) => <SelectItem key={n.id} value={n.id}>{n.name}</SelectItem>)}</SelectContent>
+                <SelectContent>
+                  {nodes.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      <span className="font-mono text-xs text-muted-foreground">{n.num ?? "?"}</span>
+                      <span className="ml-2">{n.type}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
           ))}
