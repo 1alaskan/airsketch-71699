@@ -949,6 +949,7 @@ function Editor() {
             onConnect={onConnect}
             onConnectEnd={onConnectEnd}
             onReconnect={onReconnect}
+            onReconnectStart={() => { connectedRef.current = false; }}
             onReconnectEnd={onReconnectEnd}
             edgesReconnectable={!eraseMode}
             elevateEdgesOnSelect
