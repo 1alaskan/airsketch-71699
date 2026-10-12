@@ -753,6 +753,19 @@ function Editor() {
               )}
             </div>
           )}
+
+          {lineSel && !selNode && !selEdge && diagram.lines?.some((l) => l.id === lineSel) && (
+            <div className="absolute right-3 top-3 w-72 max-w-[calc(100%-1.5rem)] rounded-md border bg-card p-4 shadow-lg">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Dotted line</h3>
+                <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setLineSel(null)} aria-label="Close"><X /></Button>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" className="flex-1" onClick={() => straightenLine(lineSel)}>Straighten</Button>
+                <Button size="sm" variant="destructive" className="flex-1" onClick={() => deleteLine(lineSel)}>Delete</Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Command panel */}
