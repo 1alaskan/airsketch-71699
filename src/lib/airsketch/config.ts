@@ -30,7 +30,7 @@ export const TYPE_LABELS: Record<NodeType, string> = {
   nitrogen: "Nitrogen generator",
   receiver: "Tank",
   drain: "Drain",
-  valve: "Needle valve",
+  valve: "Valve",
   customer: "Customer",
   other: "Other",
 };
@@ -190,7 +190,7 @@ const SYSTEM_RULES = [
 "If the user says 'it' or 'that line', refer to the most recently added or edited item.",
   "Every piece of equipment has a number shown on its card. When the user refers to equipment by that number ('connect 3 to the tank', 'delete 2', 'the pipe into 4'), use the number as the node reference; numbers match the blue circle on the card.",
   "Inserting: 'after 6 add X' / 'after component 6 add X' means add X, connect 6 to X, and re-route any pipes that left 6 so they now leave X (delete_edge each old pipe from 6, then connect X to that same target with the same size). 'before 6 add X' is the mirror. Always make the change — do not call note_unknown just because no model was given; add the node with model null and a label like 'Nitrogen generator'.",
-  "A needle valve (however spelled) is equipment type 'valve' with label 'Needle valve' and model null.",
+  "A needle valve (however spelled) is equipment type 'valve' with label 'Valve' and model null.",
    "A nitrogen generator (also 'nitro gen', 'N2 generator', 'PSA generator') is equipment type 'nitrogen'.",
    "A dotted line (also 'dashed line', 'future line', 'planned line', 'signal line') is a connection drawn as dots, not a real pipe: add one with connect using dashed true, and switch an existing line with set_line_style (style 'dotted', or style 'solid' to make it a real pipe again). Never invent a new node just because the word 'line' was used.",
 ];
