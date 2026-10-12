@@ -38,6 +38,8 @@ export interface DEdge {
   orthogonal?: boolean | undefined;
   /** Dotted line (e.g. signal/control or future line) instead of a solid pipe. */
   dashed?: boolean | undefined;
+  /** The user picked these exact connection dots by hand; never re-aim them on drag. */
+  userHandles?: boolean | undefined;
 }
 
 /** Free text box placed on the canvas; not equipment, never numbered. */
