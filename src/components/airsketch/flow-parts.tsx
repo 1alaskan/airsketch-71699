@@ -115,15 +115,20 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
         <div className="flex flex-col items-center gap-1" style={{ width: BASE_W - 16, transform: `scale(${s})` }}>
           {isCustomer ? <PlantIcon className="h-28 w-28 text-steel" /> : <EquipmentImage node={n} />}
-          <div className="w-full truncate text-center font-mono text-sm font-semibold">
-            {n.model ?? (isCustomer ? (n.label || "To customer") : <span className="italic text-muted-foreground">model?</span>)}
-          </div>
-          <div className="text-center text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          {/* Type leads the card in black; the model sits under it in small grey. */}
+          <div className="w-full truncate text-center text-sm font-semibold">
             {isCustomer
               ? TYPE_LABELS.customer
               : n.label && n.label.trim().toLowerCase() === (TYPE_LABELS[n.type] ?? n.type).trim().toLowerCase()
                 ? n.label
-                : <>{n.label ? `${n.label} · ` : ""}{n.type}</>}
+                : <>{n.label ? `${n.label} · ` : ""}{TYPE_LABELS[n.type] ?? n.type}</>}
+          </div>
+          <div className="w-full truncate text-center font-mono text-[10px] font-medium tracking-wider text-muted-foreground">
+            {isCustomer
+              ? n.label && n.label.trim().toLowerCase() !== TYPE_LABELS.customer.trim().toLowerCase()
+                ? n.label
+                : null
+              : n.model ?? <span className="italic">model?</span>}
           </div>
         </div>
       </div>
