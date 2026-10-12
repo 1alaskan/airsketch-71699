@@ -6,6 +6,7 @@ export type NodeType =
   | "receiver"
   | "drain"
   | "nitrogen"
+  | "valve"
   | "customer"
   | "other";
 
