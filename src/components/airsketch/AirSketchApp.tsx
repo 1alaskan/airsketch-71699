@@ -259,40 +259,76 @@ function Editor() {
     setLineSel(null);
     toast("Dotted line deleted. Undo to restore.");
   }, []);
-  // Straighten a dotted line: snap it to horizontal/vertical, moving docked ends as little as possible.
+  // Straighten a dotted line: snap it to horizontal/vertical. A docked end keeps
+  // its docking but slides along its pipe (or to a better dot) to line up.
   const straightenLine = useCallback((id: string) => {
     const l = h.ref.current.lines?.find((x) => x.id === id);
     if (!l) return;
+    const toFlow = (s: { x: number; y: number }) => rf.screenToFlowPosition(s);
+    const edgePath = (edgeId: string) =>
+      document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(edgeId)}"] .react-flow__edge-path`);
+    const nodeHandles = (nodeId: string) =>
+      Array.from(document.querySelectorAll<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(nodeId)}"] .react-flow__handle`));
+    const handlePos = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      return toFlow({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    };
     const resolve = (e: DLineEnd): { x: number; y: number } => {
       if (e.edge && e.t !== undefined) {
-        const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(e.edge)}"] .react-flow__edge-path`);
+        const path = edgePath(e.edge);
         if (path) { const p = path.getPointAtLength(path.getTotalLength() * e.t); return { x: p.x, y: p.y }; }
       }
       if (e.node) {
-        const hEl = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(e.node)}"] .react-flow__handle${e.handle ? `[data-handleid="${CSS.escape(e.handle)}"]` : ""}`);
-        if (hEl) { const r = hEl.getBoundingClientRect(); return rf.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); }
+        const hEl = nodeHandles(e.node).find((x) => !e.handle || x.getAttribute("data-handleid") === e.handle);
+        if (hEl) return handlePos(hEl);
       }
       return { x: e.x, y: e.y };
     };
     const pa = resolve(l.a);
     const pb = resolve(l.b);
     const horiz = Math.abs(pb.x - pa.x) >= Math.abs(pb.y - pa.y);
-    const aDocked = !!l.a.edge || !!l.a.node;
-    const bDocked = !!l.b.edge || !!l.b.node;
-    if (aDocked && bDocked) {
-      const off = horiz ? Math.abs(pb.y - pa.y) : Math.abs(pb.x - pa.x);
-      if (off > 4) { toast("Both ends are docked — free one end to straighten."); return; }
-    }
-    const align = (free: DLineEnd, anchor: { x: number; y: number }): DLineEnd =>
-      horiz ? { ...free, x: free.x, y: anchor.y } : { ...free, x: anchor.x, y: free.y };
+    // off-axis distance from the anchor line we want the end on
+    const off = (p: { x: number; y: number }, anchor: { x: number; y: number }) => (horiz ? Math.abs(p.y - anchor.y) : Math.abs(p.x - anchor.x));
+    // Slide a docked end to the spot on its pipe/dot closest to the anchor line.
+    const slide = (e: DLineEnd, anchor: { x: number; y: number }): DLineEnd => {
+      if (e.edge && e.t !== undefined) {
+        const path = edgePath(e.edge);
+        if (path) {
+          const len = path.getTotalLength();
+          const steps = Math.max(80, Math.ceil(len / 2));
+          let bestT = e.t;
+          let bestD = Infinity;
+          for (let i = 0; i <= steps; i++) {
+            const q = path.getPointAtLength((len * i) / steps);
+            const d = off(q, anchor);
+            if (d < bestD - 0.5) { bestD = d; bestT = i / steps; }
+          }
+          const q = path.getPointAtLength(len * bestT);
+          return { ...e, x: q.x, y: q.y, t: bestT };
+        }
+      }
+      if (e.node) {
+        const hs = nodeHandles(e.node);
+        let bestH: HTMLElement | null = null;
+        let bestD = Infinity;
+        for (const hEl of hs) {
+          const d = off(handlePos(hEl), anchor);
+          if (d < bestD - 0.5) { bestD = d; bestH = hEl; }
+        }
+        if (bestH) {
+          const q = handlePos(bestH);
+          return { ...e, x: q.x, y: q.y, handle: bestH.getAttribute("data-handleid") ?? undefined };
+        }
+      }
+      // free end: move it onto the anchor line
+      return horiz ? { ...e, y: anchor.y } : { ...e, x: anchor.x };
+    };
+    // Move b toward a's line; if both docked and b can't reach it, move a toward b.
     let a: DLineEnd = { ...l.a, ...pa };
-    let b: DLineEnd = { ...l.b, ...pb };
-    if (aDocked && !bDocked) b = align(b, pa);
-    else if (bDocked && !aDocked) a = align(a, pb);
-    else if (!aDocked && !bDocked) {
-      const mid = horiz ? (pa.y + pb.y) / 2 : (pa.x + pb.x) / 2;
-      a = horiz ? { ...a, y: mid } : { ...a, x: mid };
-      b = horiz ? { ...b, y: mid } : { ...b, x: mid };
+    let b: DLineEnd = slide({ ...l.b, ...pb }, pa);
+    if (off(resolve(b), pa) > 4 && (!l.a.edge && !l.a.node || true)) {
+      const a2 = slide({ ...l.a, ...pa }, resolve(b));
+      if (off(resolve(a2), resolve(b)) < off(resolve(b), pa)) { a = a2; } else { a = { ...l.a, ...pa }; }
     }
     changeLine(id, a, b);
   }, [h, rf, changeLine]);
