@@ -79,8 +79,9 @@ export function DottedLines({ lines, nitrogenEdges, selectedId, version, onSelec
   useLayoutEffect(() => {
     let raf = 0;
     const run = () => {
+      const toFlow = (s: Pt) => rf.screenToFlowPosition(s);
       const next: Record<string, { a: Pt; b: Pt }> = {};
-      for (const l of lines) next[l.id] = { a: resolveEnd(l.a), b: resolveEnd(l.b) };
+      for (const l of lines) next[l.id] = { a: resolveEnd(l.a, toFlow), b: resolveEnd(l.b, toFlow) };
       setPos(next);
     };
     run();
@@ -174,8 +175,8 @@ export function DottedLines({ lines, nitrogenEdges, selectedId, version, onSelec
             <g key={l.id} data-line-id={l.id}>
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={14} style={{ pointerEvents: "stroke", cursor: "move" }} onPointerDown={(e) => begin(l, "body", e)} />
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={sel ? "var(--primary)" : ink} strokeWidth={2.5} strokeDasharray="6 5" strokeLinecap="round" />
-              {end(a, "a", !live && !!l.a.edge)}
-              {end(b, "b", !live && !!l.b.edge)}
+              {end(a, "a", !live && (!!l.a.edge || !!l.a.node))}
+              {end(b, "b", !live && (!!l.b.edge || !!l.b.node))}
             </g>
           );
         })}
