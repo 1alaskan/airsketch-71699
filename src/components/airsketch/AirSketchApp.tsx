@@ -947,8 +947,9 @@ function Editor() {
             onNodeDragStop={onDragStop}
             onConnectStart={(_, p) => { dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
             onConnect={onConnect}
+            onConnectEnd={onConnectEnd}
             onReconnect={onReconnect}
-            onReconnectEnd={() => { dragFrom.current = null; }}
+            onReconnectEnd={onReconnectEnd}
             edgesReconnectable={!eraseMode}
             elevateEdgesOnSelect
             reconnectRadius={8}
