@@ -37,7 +37,7 @@ export function renumber(d: Diagram): Diagram {
   const ordered = [...d.nodes.filter((n) => n.type !== "customer" && n.type !== "junction"), ...d.nodes.filter((n) => n.type === "customer")];
   ordered.forEach((n, i) => (n.num = i + 1));
   // Junction dots are pipe fittings, not equipment: never numbered.
-  for (const n of d.nodes) if (n.type === "junction") n.num = undefined;
+  for (const n of d.nodes) if (n.type === "junction") delete n.num;
   return d;
 }
 
