@@ -230,6 +230,24 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   );
 }
 
+/** Tiny dot where one pipe joins another. One in/out dot per side, centered. */
+export function JunctionNode({ selected }: NodeProps) {
+  const dot = "h-full w-full rounded-full border-2 border-pipe bg-pipe";
+  return (
+    <div className={cn("relative h-3.5 w-3.5", selected && "rounded-full ring-2 ring-ring ring-offset-1")}>
+      <div className={dot} />
+      <Handle id="t1" type="target" position={Position.Left} style={{ top: "50%", left: -4 }} />
+      <Handle id="ls1" type="source" position={Position.Left} style={{ top: "50%", left: -4 }} />
+      <Handle id="s1" type="source" position={Position.Right} style={{ top: "50%", right: -4 }} />
+      <Handle id="rt1" type="target" position={Position.Right} style={{ top: "50%", right: -4 }} />
+      <Handle id="tt1" type="target" position={Position.Top} style={{ left: "50%", top: -4 }} />
+      <Handle id="st1" type="source" position={Position.Top} style={{ left: "50%", top: -4 }} />
+      <Handle id="tb1" type="target" position={Position.Bottom} style={{ left: "50%", bottom: -4 }} />
+      <Handle id="sb1" type="source" position={Position.Bottom} style={{ left: "50%", bottom: -4 }} />
+    </div>
+  );
+}
+
 export type TextBoxNodeT = Node<{ text: string; onChange: (text: string) => void }, "textbox">;
 
 /** Free text box: drag by its border, type inside. */
@@ -249,5 +267,5 @@ export function TextBoxNode({ data, selected }: NodeProps<TextBoxNodeT>) {
   );
 }
 
-export const nodeTypes = { equipment: EquipmentNode, textbox: TextBoxNode };
+export const nodeTypes = { equipment: EquipmentNode, textbox: TextBoxNode, junction: JunctionNode };
 export const edgeTypes = { pipe: PipeEdge };
