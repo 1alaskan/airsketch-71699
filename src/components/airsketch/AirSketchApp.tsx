@@ -661,6 +661,72 @@ function Editor() {
       return d;
     });
   };
+  /** Screen point from a mouse/touch event ending a connection drag. */
+  const eventPoint = (event: MouseEvent | TouchEvent) => {
+    const t = "changedTouches" in event ? event.changedTouches[0] : null;
+    return t ? { x: t.clientX, y: t.clientY } : { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY };
+  };
+  // Dropping a new pipe's loose end onto another pipe joins them with a junction dot.
+  const onConnectEnd = (event: MouseEvent | TouchEvent) => {
+    const from = dragFrom.current;
+    const landed = connectedRef.current;
+    connectedRef.current = false;
+    dragFrom.current = null;
+    if (landed || !from) return;
+    const p = eventPoint(event);
+    const hit = nearestPipeAt(p.x, p.y);
+    if (!hit) return;
+    const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
+    let msg = "";
+    update((d) => {
+      const e = d.edges.find((x) => x.id === hit.id);
+      if (!e || e.source === from.nodeId || e.target === from.nodeId) return d;
+      const jid = spliceJunction(d, hit.id, fp);
+      if (!jid) return d;
+      const srcBox = (() => { const n = rf.getNode(from.nodeId); return n ? { ...n.position, w: n.measured?.width ?? n.width ?? 176, h: n.measured?.height ?? n.height ?? 168 } : { x: fp.x, y: fp.y, w: 14, h: 14 }; })();
+      const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
+      const newId = `e${d.seq++}`;
+      d.edges.push({ id: newId, source: from.nodeId, target: jid, size: null, sourceHandle: toSourceHandle(from.handleId ?? "s1"), targetHandle: facingHandle(jbox, srcBox, false), userHandles: true });
+      d.lastRef = newId;
+      msg = "Pipes joined.";
+      return d;
+    });
+    if (msg) toast.success(msg);
+  };
+  // Dropping a reconnected pipe end onto another pipe joins them with a junction dot.
+  const onReconnectEnd = (event: MouseEvent | TouchEvent, edge: { id: string }, handleType: "source" | "target") => {
+    const landed = connectedRef.current;
+    connectedRef.current = false;
+    dragFrom.current = null;
+    if (landed || edge.id.startsWith("__")) return;
+    const p = eventPoint(event);
+    const hit = nearestPipeAt(p.x, p.y, edge.id);
+    if (!hit) return;
+    const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
+    let msg = "";
+    update((d) => {
+      const e = d.edges.find((x) => x.id === edge.id);
+      const hitEdge = d.edges.find((x) => x.id === hit.id);
+      if (!e || !hitEdge) return d;
+      const jid = spliceJunction(d, hit.id, fp);
+      if (!jid) return d;
+      const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
+      const otherEnd = rf.getNode(handleType === "source" ? e.target : e.source);
+      const obox = otherEnd ? { ...otherEnd.position, w: otherEnd.measured?.width ?? otherEnd.width ?? 176, h: otherEnd.measured?.height ?? otherEnd.height ?? 168 } : jbox;
+      if (handleType === "source") {
+        e.source = jid;
+        e.sourceHandle = facingHandle(jbox, obox, true);
+      } else {
+        e.target = jid;
+        e.targetHandle = facingHandle(jbox, obox, false);
+      }
+      e.straight = undefined;
+      e.userHandles = true;
+      msg = "Pipes joined.";
+      return d;
+    });
+    if (msg) toast.success(msg);
+  };
   const addNode = (type: NodeType = "other", label = "") => {
     const d = structuredClone(h.ref.current);
     const id = `n${d.seq++}`;
