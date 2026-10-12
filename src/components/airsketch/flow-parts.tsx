@@ -153,7 +153,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     // Grow end boxes by the dot offset so the arrowhead stops just outside the
     // card border (like normal pipes) instead of being hidden under the card.
     const grow = (b: Box): Box => ({ x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 });
-    [path, lx, ly] = straightPipeRoute(grow(sBox), grow(tBox), obstacles);
+    [path, lx, ly] = straightPipeRoute(grow(sBox), grow(tBox), obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
   } else if (props.data?.orthogonal) {
     [path, lx, ly] = getSmoothStepPath({
       ...props,

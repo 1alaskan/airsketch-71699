@@ -188,9 +188,9 @@ function Editor() {
       const target = nodes.find((n) => n.id === e.target);
       let sourceHandle = toSourceHandle(e.sourceHandle);
       let targetHandle = toTargetHandle(e.targetHandle);
-      // Straighten clears saved handles; its visible ends must still face each
+      // Straightened pipes keep their chosen dots; old ones without dots must still face each
       // other, including return pipes, rather than using left-to-right defaults.
-      if (e.straight && source && target) {
+      if (e.straight && source && target && (!e.sourceHandle || !e.targetHandle)) {
         const a = { ...source.position, w: source.width ?? 176, h: source.height ?? 168 };
         const b = { ...target.position, w: target.width ?? 176, h: target.height ?? 168 };
         sourceHandle = facingHandle(a, b, true);
@@ -617,7 +617,7 @@ function Editor() {
                   label={`${nodeName(diagram.nodes.find((n) => n.id === selEdge.source)!)} → ${nodeName(diagram.nodes.find((n) => n.id === selEdge.target)!)}`}
                   size={selEdge.size}
                   onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
-                  onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.sourceHandle = undefined; e.targetHandle = undefined; e.straight = true; } return d; })}
+                  onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.straight = true; } return d; })}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
                   onDone={() => setSel(null)}
                 />
