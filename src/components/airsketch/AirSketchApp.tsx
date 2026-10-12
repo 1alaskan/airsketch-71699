@@ -696,6 +696,8 @@ function Editor() {
   // Ctrl/Cmd+C copies, Ctrl/Cmd+X cuts, Ctrl/Cmd+V pastes. Works for a single
   // selected component and for a Select-area multi-selection.
   const clipboard = useRef<DNode[]>([]);
+  // Last click on empty canvas: the spot where Ctrl+V drops the pasted copies.
+  const pasteAt = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -728,16 +730,25 @@ function Editor() {
         e.preventDefault();
         const d = structuredClone(h.ref.current);
         const layoutPos = computeLayout(d).pos;
+        const bases = srcs.map((src) => src.x !== undefined
+          ? { x: src.x, y: src.y ?? 0 }
+          : layoutPos.get(src.id) ?? { x: 0, y: 0 });
+        // Drop at the last clicked canvas spot if there is one; otherwise next
+        // to the originals. The group's top-left corner lands on the click.
+        const anchor = pasteAt.current ?? {
+          x: Math.min(...bases.map((b) => b.x)) + 40,
+          y: Math.min(...bases.map((b) => b.y)) + 40,
+        };
+        const minX = Math.min(...bases.map((b) => b.x));
+        const minY = Math.min(...bases.map((b) => b.y));
         const newIds: string[] = [];
-        for (const src of srcs) {
+        srcs.forEach((src, i) => {
           const id = `n${d.seq++}`;
-          // paste next to the original; if it wasn't pinned, use its laid-out spot
-          const base = src.x !== undefined
-            ? { x: src.x, y: src.y ?? 0 }
-            : layoutPos.get(src.id) ?? { x: 0, y: 0 };
-          d.nodes.push({ ...structuredClone(src), id, locked: true, x: base.x + 40, y: base.y + 40 });
+          const base = bases[i]!;
+          d.nodes.push({ ...structuredClone(src), id, locked: true, x: anchor.x + (base.x - minX), y: anchor.y + (base.y - minY) });
           newIds.push(id);
-        }
+        });
+        pasteAt.current = null;
         d.lastRef = newIds[newIds.length - 1]!;
         h.commit(d);
         setSel(newIds.length === 1 ? { kind: "node", id: newIds[0]! } : null);
