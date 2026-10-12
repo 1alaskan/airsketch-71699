@@ -177,6 +177,7 @@ export function useSpeech(onUtterance: (text: string) => void) {
       if (wantRef.current !== false) beginRecognition();
     };
     wantRef.current = true;
+    cancelRef.current = false;
     utter.onend = open;
     utter.onerror = open;
     // Fallback in case onend never fires.
