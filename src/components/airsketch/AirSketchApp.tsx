@@ -693,39 +693,59 @@ function Editor() {
     return () => window.removeEventListener("keydown", k);
   }, [h]);
 
-  // Ctrl/Cmd+C copies the selected component, Ctrl/Cmd+V pastes a duplicate
-  const clipboard = useRef<DNode | null>(null);
+  // Ctrl/Cmd+C copies, Ctrl/Cmd+X cuts, Ctrl/Cmd+V pastes. Works for a single
+  // selected component and for a Select-area multi-selection.
+  const clipboard = useRef<DNode[]>([]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (!(e.metaKey || e.ctrlKey)) return;
       const key = e.key.toLowerCase();
-      if (key === "c") {
-        if (sel?.kind !== "node") return;
-        const n = h.ref.current.nodes.find((x) => x.id === sel.id);
-        if (!n) return;
-        clipboard.current = structuredClone(n);
-        toast("Copied — Ctrl+V to paste");
+      if (key === "c" || key === "x") {
+        // everything highlighted via Select area, plus the panel-selected node
+        const ids = new Set(rf.getNodes().filter((n) => n.selected && !n.id.startsWith("__")).map((n) => n.id));
+        if (sel?.kind === "node") ids.add(sel.id);
+        const nodes = h.ref.current.nodes.filter((x) => ids.has(x.id));
+        if (!nodes.length) return;
+        e.preventDefault();
+        clipboard.current = structuredClone(nodes);
+        if (key === "x") {
+          // cut: remove them (and their pipes) as one undo step
+          const d = structuredClone(h.ref.current);
+          let out = d;
+          for (const n of nodes) out = removeNode(out, n.id);
+          h.commit(out);
+          setSel(null);
+          rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false })));
+          toast(`Cut ${nodes.length} component${nodes.length > 1 ? "s" : ""} — Ctrl+V to paste`);
+        } else {
+          toast(`Copied ${nodes.length} component${nodes.length > 1 ? "s" : ""} — Ctrl+V to paste`);
+        }
       } else if (key === "v") {
-        const src = clipboard.current;
-        if (!src) return;
+        const srcs = clipboard.current;
+        if (!srcs.length) return;
         e.preventDefault();
         const d = structuredClone(h.ref.current);
-        const id = `n${d.seq++}`;
-        // paste next to the original; if it wasn't pinned, use its laid-out spot
-        const base = src.x !== undefined
-          ? { x: src.x, y: src.y ?? 0 }
-          : computeLayout(d).pos.get(src.id) ?? { x: 0, y: 0 };
-        d.nodes.push({ ...structuredClone(src), id, locked: true, x: base.x + 40, y: base.y + 40 });
-        d.lastRef = id;
+        const layoutPos = computeLayout(d).pos;
+        const newIds: string[] = [];
+        for (const src of srcs) {
+          const id = `n${d.seq++}`;
+          // paste next to the original; if it wasn't pinned, use its laid-out spot
+          const base = src.x !== undefined
+            ? { x: src.x, y: src.y ?? 0 }
+            : layoutPos.get(src.id) ?? { x: 0, y: 0 };
+          d.nodes.push({ ...structuredClone(src), id, locked: true, x: base.x + 40, y: base.y + 40 });
+          newIds.push(id);
+        }
+        d.lastRef = newIds[newIds.length - 1]!;
         h.commit(d);
-        setSel({ kind: "node", id });
+        setSel(newIds.length === 1 ? { kind: "node", id: newIds[0]! } : null);
       }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [sel, h]);
+  }, [sel, h, rf]);
 
   // Enter closes an open Equipment/Pipe panel even when nothing was edited —
   // unless a field, button, dropdown or dialog is the thing that owns the keypress.
