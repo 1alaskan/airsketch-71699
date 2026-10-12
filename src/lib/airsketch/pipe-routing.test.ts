@@ -69,3 +69,10 @@ describe("inserted pipe connection sides", () => {
     expect(d.edges).toHaveLength(2);
   });
 });
+import { straightPipeRoute as spr } from "./pipe-routing";
+import { test as t2, expect as e2 } from "vitest";
+t2("straighten keeps the pipe near its current ends instead of the card middle", () => {
+  const a = { x: 0, y: 0, w: 100, h: 160 }, b = { x: 300, y: 0, w: 100, h: 160 };
+  const [path] = spr(a, b, [], { source: { x: 100, y: 40 }, target: { x: 300, y: 50 } });
+  e2(path).toBe("M 100 45 L 300 45");
+});

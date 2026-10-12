@@ -3,19 +3,23 @@ import type { Diagram } from "./types";
 export type PipeBox = { x: number; y: number; w: number; h: number };
 
 /** Straight runs use a shared row/column where possible, never a diagonal. */
-function directStraightPipeRoute(a: PipeBox, b: PipeBox): [string, number, number] {
-  const ax = a.x + a.w / 2, ay = a.y + a.h / 2;
-  const bx = b.x + b.w / 2, by = b.y + b.h / 2;
+function directStraightPipeRoute(a: PipeBox, b: PipeBox, pa?: Point, pb?: Point): [string, number, number] {
+  const ax = a.x + a.w / 2, ay = pa ? clamp(pa.y, a.y + 6, a.y + a.h - 6) : a.y + a.h / 2;
+  const bx = b.x + b.w / 2, by = pb ? clamp(pb.y, b.y + 6, b.y + b.h - 6) : b.y + b.h / 2;
+  const axV = pa ? clamp(pa.x, a.x + 6, a.x + a.w - 6) : ax;
+  const bxV = pb ? clamp(pb.x, b.x + 6, b.x + b.w - 6) : bx;
   const top = Math.max(a.y, b.y), bottom = Math.min(a.y + a.h, b.y + b.h);
   const left = Math.max(a.x, b.x), right = Math.min(a.x + a.w, b.x + b.w);
   if ((a.x + a.w <= b.x || b.x + b.w <= a.x) && top < bottom) {
-    const y = (top + bottom) / 2;
+    // Keep the pipe where it already runs: average the current end heights,
+    // limited to the shared band, so straightening moves the ends least.
+    const y = pa && pb ? clamp((pa.y + pb.y) / 2, top + 6, bottom - 6) : (top + bottom) / 2;
     const x1 = bx >= ax ? a.x + a.w : a.x;
     const x2 = bx >= ax ? b.x : b.x + b.w;
     return [`M ${x1} ${y} L ${x2} ${y}`, (x1 + x2) / 2, y];
   }
   if ((a.y + a.h <= b.y || b.y + b.h <= a.y) && left < right) {
-    const x = (left + right) / 2;
+    const x = pa && pb ? clamp((pa.x + pb.x) / 2, left + 6, right - 6) : (left + right) / 2;
     const y1 = by >= ay ? a.y + a.h : a.y;
     const y2 = by >= ay ? b.y : b.y + b.h;
     return [`M ${x} ${y1} L ${x} ${y2}`, x, (y1 + y2) / 2];
@@ -31,10 +35,11 @@ function directStraightPipeRoute(a: PipeBox, b: PipeBox): [string, number, numbe
   const y1 = by >= ay ? a.y + a.h : a.y;
   const y2 = by >= ay ? b.y : b.y + b.h;
   const mid = (y1 + y2) / 2;
-  return [`M ${ax} ${y1} L ${ax} ${mid} L ${bx} ${mid} L ${bx} ${y2}`, (ax + bx) / 2, mid];
+  return [`M ${axV} ${y1} L ${axV} ${mid} L ${bxV} ${mid} L ${bxV} ${y2}`, (axV + bxV) / 2, mid];
 }
 
 type Point = { x: number; y: number };
+const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
 
 function blockedSegment(a: Point, b: Point, boxes: PipeBox[]): boolean {
   return boxes.some((box) => a.x === b.x
@@ -43,8 +48,8 @@ function blockedSegment(a: Point, b: Point, boxes: PipeBox[]): boolean {
 }
 
 /** Find a short square route around live equipment bounds, with breathing room. */
-export function straightPipeRoute(a: PipeBox, b: PipeBox, obstacles: PipeBox[] = []): [string, number, number] {
-  const direct = directStraightPipeRoute(a, b);
+export function straightPipeRoute(a: PipeBox, b: PipeBox, obstacles: PipeBox[] = [], ends?: { source: Point; target: Point }): [string, number, number] {
+  const direct = directStraightPipeRoute(a, b, ends?.source, ends?.target);
   const points = [...direct[0].matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
   const padded = obstacles.map((box) => ({ x: box.x - 16, y: box.y - 16, w: box.w + 32, h: box.h + 32 }));
   if (!points.slice(1).some((p, i) => {
