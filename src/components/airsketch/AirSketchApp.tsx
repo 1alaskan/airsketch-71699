@@ -30,7 +30,7 @@ import { computeLayout, COL_W } from "@/lib/airsketch/layout";
 import { facingHandle, repairSplitJunctions } from "@/lib/airsketch/pipe-routing";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
-import { emptyDiagram, type Diagram, type DNode, type NodeType, type ToolCall } from "@/lib/airsketch/types";
+import { emptyDiagram, type Diagram, type DEdge, type DNode, type NodeType, type ToolCall } from "@/lib/airsketch/types";
 import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 import { DottedLines } from "./dotted-lines";
