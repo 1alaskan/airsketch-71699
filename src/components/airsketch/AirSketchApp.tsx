@@ -259,6 +259,43 @@ function Editor() {
     setLineSel(null);
     toast("Dotted line deleted. Undo to restore.");
   }, []);
+  // Straighten a dotted line: snap it to horizontal/vertical, moving docked ends as little as possible.
+  const straightenLine = useCallback((id: string) => {
+    const l = h.ref.current.lines?.find((x) => x.id === id);
+    if (!l) return;
+    const resolve = (e: DLineEnd): { x: number; y: number } => {
+      if (e.edge && e.t !== undefined) {
+        const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(e.edge)}"] .react-flow__edge-path`);
+        if (path) { const p = path.getPointAtLength(path.getTotalLength() * e.t); return { x: p.x, y: p.y }; }
+      }
+      if (e.node) {
+        const hEl = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(e.node)}"] .react-flow__handle${e.handle ? `[data-handleid="${CSS.escape(e.handle)}"]` : ""}`);
+        if (hEl) { const r = hEl.getBoundingClientRect(); return rf.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); }
+      }
+      return { x: e.x, y: e.y };
+    };
+    const pa = resolve(l.a);
+    const pb = resolve(l.b);
+    const horiz = Math.abs(pb.x - pa.x) >= Math.abs(pb.y - pa.y);
+    const aDocked = !!l.a.edge || !!l.a.node;
+    const bDocked = !!l.b.edge || !!l.b.node;
+    if (aDocked && bDocked) {
+      const off = horiz ? Math.abs(pb.y - pa.y) : Math.abs(pb.x - pa.x);
+      if (off > 4) { toast("Both ends are docked — free one end to straighten."); return; }
+    }
+    const align = (free: DLineEnd, anchor: { x: number; y: number }): DLineEnd =>
+      horiz ? { ...free, x: free.x, y: anchor.y } : { ...free, x: anchor.x, y: free.y };
+    let a: DLineEnd = { ...l.a, ...pa };
+    let b: DLineEnd = { ...l.b, ...pb };
+    if (aDocked && !bDocked) b = align(b, pa);
+    else if (bDocked && !aDocked) a = align(a, pb);
+    else if (!aDocked && !bDocked) {
+      const mid = horiz ? (pa.y + pb.y) / 2 : (pa.x + pb.x) / 2;
+      a = horiz ? { ...a, y: mid } : { ...a, x: mid };
+      b = horiz ? { ...b, y: mid } : { ...b, x: mid };
+    }
+    changeLine(id, a, b);
+  }, [h, rf, changeLine]);
   const onNodesChange = useCallback(
     (c: NodeChange[]) => {
       setRfNodes((n) => applyNodeChanges(c, n));
@@ -714,6 +751,19 @@ function Editor() {
                   onDone={() => setSel(null)}
                 />
               )}
+            </div>
+          )}
+
+          {lineSel && !selNode && !selEdge && diagram.lines?.some((l) => l.id === lineSel) && (
+            <div className="absolute right-3 top-3 w-72 max-w-[calc(100%-1.5rem)] rounded-md border bg-card p-4 shadow-lg">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Dotted line</h3>
+                <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setLineSel(null)} aria-label="Close"><X /></Button>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" className="flex-1" onClick={() => straightenLine(lineSel)}>Straighten</Button>
+                <Button size="sm" variant="destructive" className="flex-1" onClick={() => deleteLine(lineSel)}>Delete</Button>
+              </div>
             </div>
           )}
         </div>
