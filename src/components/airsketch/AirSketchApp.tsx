@@ -208,7 +208,9 @@ function Editor() {
       }
       return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...appearance, data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
     });
-    return { nodes, edges };
+    // Pipes carrying nitrogen, so a dotted line grounded on one can match its colour.
+    const nitrogenEdgeIds = new Set(edges.filter((e) => e.data?.nitrogen).map((e) => e.id));
+    return { nodes, edges, nitrogenEdgeIds };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
@@ -616,7 +618,7 @@ function Editor() {
           >
             <Background gap={20} size={1.2} color="var(--grid)" />
             <Controls showInteractive={false} position="bottom-left" />
-            <DottedLines lines={diagram.lines ?? []} selectedId={lineSel} version={rfNodes} onSelect={(id) => { setLineSel(id); if (id) setSel(null); }} onChange={changeLine} onDelete={deleteLine} />
+            <DottedLines lines={diagram.lines ?? []} nitrogenEdges={built.nitrogenEdgeIds} selectedId={lineSel} version={rfNodes} onSelect={(id) => { setLineSel(id); if (id) setSel(null); }} onChange={changeLine} onDelete={deleteLine} />
           </ReactFlow>
 
           <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
