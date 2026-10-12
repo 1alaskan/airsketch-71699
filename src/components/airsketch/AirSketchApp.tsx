@@ -945,7 +945,7 @@ function Editor() {
             onNodesChange={onNodesChange}
             onNodeDragStart={() => setDragging(true)}
             onNodeDragStop={onDragStop}
-            onConnectStart={(_, p) => { dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
+            onConnectStart={(_, p) => { connectedRef.current = false; dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
             onConnect={onConnect}
             onConnectEnd={onConnectEnd}
             onReconnect={onReconnect}
