@@ -197,7 +197,17 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   const size = props.data?.size ?? null;
   return (
     <>
-      <BaseEdge path={path} {...(props.data?.dashed ? { style: { ...props.style, strokeDasharray: "8 6" } } : props.style ? { style: props.style } : {})} {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})} />
+      <BaseEdge
+        path={path}
+        style={{
+          stroke: props.data?.nitrogen ? "var(--pipe-nitrogen)" : "var(--pipe)",
+          strokeWidth: 2.5,
+          fill: "none",
+          ...(props.style ?? {}),
+          ...(props.data?.dashed ? { strokeDasharray: "8 6" } : {}),
+        }}
+        {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})}
+      />
       {(
         <EdgeLabelRenderer>
           <div
