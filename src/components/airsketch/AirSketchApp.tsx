@@ -458,6 +458,13 @@ function Editor() {
     update((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
       if (!n) return d;
+      // Freeze every machine where it sits now, so moving one box can never
+      // make the auto-layout shuffle the others into new columns.
+      for (const other of d.nodes) {
+        if (other.locked && other.x !== undefined) continue;
+        const live = rf.getNode(other.id);
+        if (live) Object.assign(other, { locked: true, x: live.position.x, y: live.position.y });
+      }
       Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
       // Dropping a node onto a pipe splits the pipe: the pipe is removed and
       // replaced by two pipes through the dropped node, keeping the size.
