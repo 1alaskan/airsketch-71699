@@ -870,11 +870,12 @@ function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, o
 }
 
 function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
-  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; num: number | undefined; type: string }[]; onAdd: (s: string, t: string, size: string | null) => void;
+  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; num: number | undefined; type: string }[]; onAdd: (s: string, t: string, size: string | null, dashed: boolean) => void;
 }) {
   const [s, setS] = useState("");
   const [t, setT] = useState("");
   const [size, setSize] = useState("");
+  const [dashed, setDashed] = useState(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
