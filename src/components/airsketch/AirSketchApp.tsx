@@ -25,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES, TYPE_LABELS } from "@/lib/airsketch/config";
-import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, SAMPLE_CALLS } from "@/lib/airsketch/apply";
+import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, renumber, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, COL_W } from "@/lib/airsketch/layout";
 import { facingHandle, repairSplitJunctions } from "@/lib/airsketch/pipe-routing";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
@@ -222,7 +222,7 @@ function Editor() {
     });
   }, [built.nodes]);
   // manual edits
-  const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
+  const update = (fn: (d: Diagram) => Diagram) => h.commit(renumber(fn(structuredClone(h.ref.current))));
   const updateRef = useRef(update);
   updateRef.current = update;
   // Removes equipment or text boxes by id.
@@ -635,7 +635,7 @@ function Editor() {
     }
     d.nodes.push({ id, type, model: null, label, notes: "", locked: true, x: maxX + COL_W, y: maxY });
     d.lastRef = id;
-    h.commit(d);
+    h.commit(renumber(d));
     setSel({ kind: "node", id });
   };
   // "Add pipe": close the editor and reveal this machine's dots so the user can drag from one
@@ -773,7 +773,7 @@ function Editor() {
         }
         pasteAt.current = null;
         d.lastRef = newIds[newIds.length - 1]!;
-        h.commit(d);
+        h.commit(renumber(d));
         setSel(newIds.length === 1 ? { kind: "node", id: newIds[0]! } : null);
       }
     };
