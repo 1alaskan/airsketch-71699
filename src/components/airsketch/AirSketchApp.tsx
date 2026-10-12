@@ -34,6 +34,8 @@ import { emptyDiagram, type Diagram, type DEdge, type DNode, type NodeType, type
 import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 import { DottedLines } from "./dotted-lines";
+import { DiagramLibrary } from "./DiagramLibrary";
+import { newId, readCurrentId, readLibrary, upsert, writeCurrentId, writeLibrary, type SavedDiagram } from "@/lib/airsketch/library";
 import type { DLineEnd } from "@/lib/airsketch/types";
 
 const STORAGE = "airsketch:diagram:v1";
@@ -92,7 +94,11 @@ function useHistory() {
     ref.current = next;
     return { past: [...s.past, s.present], present: next, future: rest };
   }), []);
-  return { diagram: state.present, ref, commit, replace, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0 };
+  const reset = useCallback((next: Diagram) => {
+    ref.current = next;
+    setState({ past: [], present: next, future: [] });
+  }, []);
+  return { diagram: state.present, ref, commit, replace, reset, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0 };
 }
 
 function pipeColor(token = "--pipe") {
@@ -121,27 +127,97 @@ function Editor() {
   const logId = useRef(1);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const [library, setLibrary] = useState<SavedDiagram[]>([]);
+  const [currentId, setCurrentId] = useState("");
+  const [libOpen, setLibOpen] = useState(false);
+  const prepare = (data: Partial<Diagram>) => {
+    const saved = normalizeDiagram({ ...emptyDiagram(), ...data });
+    const { pos } = computeLayout(saved);
+    const boxes = new Map(saved.nodes.map((n) => {
+      const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id) ?? { x: 0, y: 0 };
+      return [n.id, { ...p, w: n.w ?? 176, h: n.h ?? 168 }] as const;
+    }));
+    return repairSplitJunctions(saved, boxes);
+  };
+
   // load + autosave
   useEffect(() => {
+    let start = emptyDiagram();
     try {
       const raw = localStorage.getItem(STORAGE);
-      if (raw) {
-        const saved = normalizeDiagram({ ...emptyDiagram(), ...JSON.parse(raw) });
-        const { pos } = computeLayout(saved);
-        const boxes = new Map(saved.nodes.map((n) => {
-          const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id) ?? { x: 0, y: 0 };
-          return [n.id, { ...p, w: n.w ?? 176, h: n.h ?? 168 }] as const;
-        }));
-        h.replace(repairSplitJunctions(saved, boxes));
-      }
+      if (raw) start = prepare(JSON.parse(raw));
     } catch { /* ignore */ }
+    let list = readLibrary();
+    let id = readCurrentId();
+    if (!id || !list.some((x) => x.id === id)) {
+      id = newId();
+      list = upsert(list, id, start);
+    } else {
+      const entry = list.find((x) => x.id === id);
+      if (entry && !localStorage.getItem(STORAGE)) start = prepare(entry.diagram);
+    }
+    h.reset(start);
+    setLibrary(list);
+    setCurrentId(id);
+    writeCurrentId(id);
     loaded.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (!loaded.current) return;
+    if (!loaded.current || !currentId) return;
     localStorage.setItem(STORAGE, JSON.stringify(diagram));
-  }, [diagram]);
+    const t = setTimeout(() => {
+      setLibrary((list) => {
+        const next = upsert(list, currentId, diagram);
+        writeLibrary(next);
+        return next;
+      });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [diagram, currentId]);
+
+  const switchTo = (id: string, d: Diagram, list: SavedDiagram[]) => {
+    writeLibrary(list);
+    setLibrary(list);
+    setCurrentId(id);
+    writeCurrentId(id);
+    setSel(null);
+    h.reset(d);
+  };
+  const saveCurrent = () => upsert(library, currentId, h.ref.current);
+  const openDiagram = (id: string) => {
+    if (id === currentId) return setLibOpen(false);
+    const list = saveCurrent();
+    const entry = list.find((x) => x.id === id);
+    if (!entry) return;
+    switchTo(id, prepare(entry.diagram), list);
+    setLibOpen(false);
+    toast.success(`Opened "${entry.title}"`);
+  };
+  const newDiagram = () => {
+    const id = newId();
+    const d = emptyDiagram();
+    switchTo(id, d, upsert(saveCurrent(), id, d));
+    setLibOpen(false);
+    toast.success("New diagram started");
+  };
+  const duplicateDiagram = (id: string) => {
+    const list = saveCurrent();
+    const src = list.find((x) => x.id === id);
+    if (!src) return;
+    const copy = { ...structuredClone(src.diagram), title: `${src.title} (copy)` };
+    const next = upsert(list, newId(), copy);
+    writeLibrary(next);
+    setLibrary(next);
+    toast.success("Diagram duplicated");
+  };
+  const deleteDiagram = (id: string) => {
+    const list = saveCurrent().filter((x) => x.id !== id);
+    if (id !== currentId) { writeLibrary(list); setLibrary(list); return; }
+    const nextEntry = [...list].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    if (nextEntry) switchTo(nextEntry.id, prepare(nextEntry.diagram), list);
+    else { const nid = newId(); const d = emptyDiagram(); switchTo(nid, d, upsert(list, nid, d)); }
+  };
 
   // React Flow nodes derived from the diagram
   const color = useMemo(() => pipeColor(), []);
