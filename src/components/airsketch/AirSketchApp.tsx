@@ -576,7 +576,45 @@ function Editor() {
   // Remember which machine the drag started on: in loose mode, a drag that starts on an "in" dot
   // comes back flipped, so we flip it again — the pipe always flows from where you started.
   const dragFrom = useRef<{ nodeId: string; handleId: string | null } | null>(null);
+  // Set when a drag actually lands on a dot; otherwise the drop may be on a pipe.
+  const connectedRef = useRef(false);
+  /** Find the rendered pipe path nearest to a screen point (within 24px). */
+  const nearestPipeAt = (sx: number, sy: number, excludeEdgeId?: string) => {
+    let hit: { id: string; x: number; y: number } | null = null;
+    let best = 24;
+    for (const el of Array.from(document.querySelectorAll<SVGGElement>(".react-flow__edge"))) {
+      const id = el.getAttribute("data-id");
+      const path = el.querySelector<SVGPathElement>(".react-flow__edge-path");
+      if (!id || !path || id === excludeEdgeId || id.startsWith("__")) continue;
+      const matrix = path.getScreenCTM();
+      if (!matrix) continue;
+      const len = path.getTotalLength();
+      for (let i = 0; i <= 80; i++) {
+        const pt = path.getPointAtLength((len * i) / 80).matrixTransform(matrix);
+        const dist = Math.hypot(pt.x - sx, pt.y - sy);
+        if (dist < best) { best = dist; hit = { id, x: pt.x, y: pt.y }; }
+      }
+    }
+    return hit;
+  };
+  /** Splice a junction dot into pipe `edgeId` at flow position `fp`. Returns the junction id. */
+  const spliceJunction = (d: Diagram, edgeId: string, fp: { x: number; y: number }) => {
+    const e = d.edges.find((x) => x.id === edgeId);
+    if (!e) return null;
+    const jid = `n${d.seq++}`;
+    d.nodes.push({ id: jid, type: "junction", model: null, label: "", notes: "", locked: true, x: fp.x - 7, y: fp.y - 7 });
+    const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
+    const boxFor = (id: string) => {
+      const end = rf.getNode(id);
+      return end ? { ...end.position, w: end.measured?.width ?? end.width ?? 176, h: end.measured?.height ?? end.height ?? 168 } : jbox;
+    };
+    d.edges = d.edges.filter((x) => x.id !== e.id);
+    d.edges.push({ id: `e${d.seq++}`, source: e.source, target: jid, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: facingHandle(jbox, boxFor(e.source), false), orthogonal: true });
+    d.edges.push({ id: `e${d.seq++}`, source: jid, target: e.target, size: e.size, sourceHandle: facingHandle(jbox, boxFor(e.target), true), targetHandle: e.targetHandle ?? "t1", orthogonal: true });
+    return jid;
+  };
   const onConnect = (raw: Connection) => {
+    connectedRef.current = true;
     const from = dragFrom.current;
     dragFrom.current = null;
     const c: Connection =
