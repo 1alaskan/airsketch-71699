@@ -33,7 +33,7 @@ function nitrogenType(n: { type: NodeType; model: string | null; label: string; 
 
 /** Number every node 1..n in diagram order, so numbers stay gap-free.
  *  Customers are always numbered last, so a customer is always the highest number. */
-function renumber(d: Diagram): Diagram {
+export function renumber(d: Diagram): Diagram {
   const ordered = [...d.nodes.filter((n) => n.type !== "customer"), ...d.nodes.filter((n) => n.type === "customer")];
   ordered.forEach((n, i) => (n.num = i + 1));
   return d;
