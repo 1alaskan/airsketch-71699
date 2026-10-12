@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Undo2, Upload, X, Sparkles, Loader2,
+  Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,6 +103,7 @@ function Editor() {
   const { diagram } = h;
   const rf = useReactFlow();
   const [eraseMode, setEraseMode] = useState(false);
+  const [dottedMode, setDottedMode] = useState(false);
   const eraseSel = useRef<string[]>([]);
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
@@ -152,6 +153,13 @@ function Editor() {
       className: cn(addingFrom === n.id && "adding-from", sel?.kind === "edge" && diagram.edges.some((e) => e.id === sel.id && (e.source === n.id || e.target === n.id)) && "pipe-end-edit"),
       ...(n.w ? { width: n.w, ...(n.h ? { height: n.h } : {}) } : {}),
     }));
+    for (const t of diagram.texts ?? [])
+      nodes.push({
+        id: t.id,
+        type: "textbox",
+        position: { x: t.x, y: t.y },
+        data: { text: t.text, onChange: (text: string) => updateRef.current((d) => { const x = d.texts?.find((y) => y.id === t.id); if (x) x.text = text; return d; }) },
+      });
     const marker = { type: MarkerType.ArrowClosed, color, width: 18, height: 18 };
     // Nitrogen propagates downstream: anything fed by a nitrogen source (e.g. a
     // tank with nitrogen going in) also outputs nitrogen, so its pipes stay green.
@@ -196,7 +204,7 @@ function Editor() {
         sourceHandle = facingHandle(a, b, true);
         targetHandle = facingHandle(b, a, false);
       }
-      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...appearance, data: { size: e.size, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
+      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...appearance, data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
     });
     return { nodes, edges };
   }, [diagram, color, nitrogenColor, sel, addingFrom]);
@@ -210,6 +218,15 @@ function Editor() {
   }, [built.nodes]);
   // manual edits
   const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
+  const updateRef = useRef(update);
+  updateRef.current = update;
+  // Removes equipment or text boxes by id.
+  const removeAny = (d: Diagram, id: string) => (d.texts?.some((t) => t.id === id) ? { ...d, texts: d.texts.filter((t) => t.id !== id) } : removeNode(d, id));
+  const addText = () => {
+    const vp = rf.screenToFlowPosition({ x: window.innerWidth * 0.35, y: window.innerHeight * 0.35 });
+    let newId = "";
+    update((d) => { newId = `tx${d.seq++}`; d.texts = [...(d.texts ?? []), { id: newId, text: "", x: vp.x, y: vp.y }]; return d; });
+  };
   const onNodesChange = useCallback(
     (c: NodeChange[]) => {
       setRfNodes((n) => applyNodeChanges(c, n));
@@ -283,6 +300,10 @@ function Editor() {
   // manual edits
   const onDragStop = (_: unknown, node: Node) => {
     setDragging(false);
+    if (node.type === "textbox") {
+      update((d) => { const t = d.texts?.find((x) => x.id === node.id); if (t) { t.x = node.position.x; t.y = node.position.y; } return d; });
+      return;
+    }
     // Find the pipe actually touched: measure each rendered pipe path against
     // the dropped node's whole box (not just its center), so the pipe that
     // touches any part of the machine wins and parallel pipes are told apart.
@@ -364,14 +385,15 @@ function Editor() {
         target: c.target!,
         size: null,
         sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
-           targetHandle: toTargetHandle(c.targetHandle),
+        targetHandle: toTargetHandle(c.targetHandle),
+        ...(dottedMode ? { dashed: true } : {}),
       });
       d.lastRef = newId;
       return d;
     });
     setAddingFrom(null);
     setSel({ kind: "edge", id: newId });
-    toast("Pipe added — set its size in the editor.");
+    toast(dottedMode ? "Dotted line added." : "Pipe added — set its size in the editor.");
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
     dragFrom.current = null;
@@ -529,7 +551,7 @@ function Editor() {
             connectionMode={ConnectionMode.Loose}
             connectionRadius={40}
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
-            onNodeClick={(_, n) => !eraseMode && setSel({ kind: "node", id: n.id })}
+            onNodeClick={(_, n) => !eraseMode && n.type !== "textbox" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={() => { setSel(null); setAddingFrom(null); }}
             selectionOnDrag={eraseMode}
@@ -541,7 +563,7 @@ function Editor() {
               const ids = eraseSel.current;
               eraseSel.current = [];
               if (!ids.length) return;
-              update((d) => ids.reduce((acc, id) => removeNode(acc, id), d));
+              update((d) => ids.reduce((acc, id) => removeAny(acc, id), d));
               setSel(null);
               toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
             }}
@@ -549,7 +571,7 @@ function Editor() {
             onNodesDelete={(deleted) => {
               const ids = deleted.map((n) => n.id).filter((id) => !id.startsWith("__"));
               if (!ids.length) return;
-              update((d) => ids.reduce((acc, id) => removeNode(acc, id), d));
+              update((d) => ids.reduce((acc, id) => removeAny(acc, id), d));
               setSel((s) => (s && s.kind === "node" && ids.includes(s.id) ? null : s));
               toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
             }}
@@ -567,11 +589,15 @@ function Editor() {
             <Controls showInteractive={false} position="bottom-left" />
           </ReactFlow>
 
-          <div className="absolute left-3 top-3 flex gap-2">
+          <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Node</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode("customer", "To customer")}><Plus /> Customer</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode("valve", "Needle valve")}><Plus /> Needle valve</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
+            <Button size="sm" variant={dottedMode ? "default" : "secondary"} className="shadow-sm" onClick={() => setDottedMode((v) => !v)} aria-pressed={dottedMode} title="New connections are drawn as dotted lines">
+              <Minus className="[stroke-dasharray:3_3]" /> {dottedMode ? "Dotted: on" : "Dotted line"}
+            </Button>
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={addText}><Type /> Text</Button>
             <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => setEraseMode((v) => !v)} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
             </Button>
@@ -597,7 +623,7 @@ function Editor() {
           {(selNode || selEdge) && (
             <div className="absolute right-3 top-3 w-72 max-w-[calc(100%-1.5rem)] rounded-md border bg-card p-4 shadow-lg">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">{selNode ? "Equipment" : "Pipe"}</h3>
+                <h3 className="text-sm font-semibold">{selNode ? "Equipment" : selEdge?.dashed ? "Dotted line" : "Pipe"}</h3>
                 <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setSel(null)} aria-label="Close"><X /></Button>
               </div>
               {selNode && (
@@ -616,6 +642,8 @@ function Editor() {
                   key={selEdge.id}
                   label={`${nodeName(diagram.nodes.find((n) => n.id === selEdge.source)!)} → ${nodeName(diagram.nodes.find((n) => n.id === selEdge.target)!)}`}
                   size={selEdge.size}
+                  dashed={!!selEdge.dashed}
+                  onToggleDashed={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.dashed = e.dashed ? undefined : true; return d; })}
                   onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
                   onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.straight = true; } return d; })}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
@@ -796,7 +824,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
 
 const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
 
-function EdgeEditor({ label, size, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
+function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
   const [v, setV] = useState(size ?? "");
 
   // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
@@ -836,8 +864,9 @@ function EdgeEditor({ label, size, onChange, onDelete, onDone, onStraighten }: {
       </div>
       <div className="flex justify-between gap-2">
         <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
-        <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete pipe</Button>
+        <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
       </div>
+      <Button size="sm" variant="outline" className="w-full" onClick={onToggleDashed}><Minus /> {dashed ? "Make solid pipe" : "Make dotted line"}</Button>
     </div>
   );
 }
