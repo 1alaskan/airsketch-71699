@@ -33,6 +33,8 @@ import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
 import { emptyDiagram, type Diagram, type NodeType, type ToolCall } from "@/lib/airsketch/types";
 import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
+import { DottedLines } from "./dotted-lines";
+import type { DLineEnd } from "@/lib/airsketch/types";
 
 const STORAGE = "airsketch:diagram:v1";
 
@@ -103,7 +105,7 @@ function Editor() {
   const { diagram } = h;
   const rf = useReactFlow();
   const [eraseMode, setEraseMode] = useState(false);
-  const [dottedMode, setDottedMode] = useState(false);
+  const [lineSel, setLineSel] = useState<string | null>(null);
   const eraseSel = useRef<string[]>([]);
   const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
@@ -227,6 +229,34 @@ function Editor() {
     let newId = "";
     update((d) => { newId = `tx${d.seq++}`; d.texts = [...(d.texts ?? []), { id: newId, text: "", x: vp.x, y: vp.y }]; return d; });
   };
+  // Dotted line: a standalone line dropped where a new node would go; its two
+  // grounding dots attach to any point on a pipe or to equipment dots.
+  const addLine = () => {
+    const d = structuredClone(h.ref.current);
+    const { pos } = computeLayout(d);
+    let maxX = 0;
+    let maxY = 0;
+    for (const n of d.nodes) {
+      const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id);
+      if (p) { maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
+    }
+    const id = `ln${d.seq++}`;
+    const x = d.nodes.length ? maxX + COL_W : 0;
+    const y = d.nodes.length ? maxY + 230 : 0;
+    d.lines = [...(d.lines ?? []), { id, a: { x, y }, b: { x: x + 160, y } }];
+    h.commit(d);
+    setSel(null);
+    setLineSel(id);
+    toast("Dotted line added — drag either end dot onto a pipe.");
+  };
+  const changeLine = useCallback((id: string, a: DLineEnd, b: DLineEnd) => {
+    updateRef.current((d) => { const l = d.lines?.find((x) => x.id === id); if (l) { l.a = a; l.b = b; } return d; });
+  }, []);
+  const deleteLine = useCallback((id: string) => {
+    updateRef.current((d) => ({ ...d, lines: (d.lines ?? []).filter((x) => x.id !== id) }));
+    setLineSel(null);
+    toast("Dotted line deleted. Undo to restore.");
+  }, []);
   const onNodesChange = useCallback(
     (c: NodeChange[]) => {
       setRfNodes((n) => applyNodeChanges(c, n));
@@ -386,14 +416,13 @@ function Editor() {
         size: null,
         sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
         targetHandle: toTargetHandle(c.targetHandle),
-        ...(dottedMode ? { dashed: true } : {}),
       });
       d.lastRef = newId;
       return d;
     });
     setAddingFrom(null);
     setSel({ kind: "edge", id: newId });
-    toast(dottedMode ? "Dotted line added." : "Pipe added — set its size in the editor.");
+    toast("Pipe added — set its size in the editor.");
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
     dragFrom.current = null;
@@ -553,7 +582,7 @@ function Editor() {
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
             onNodeClick={(_, n) => !eraseMode && n.type !== "textbox" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
-            onPaneClick={() => { setSel(null); setAddingFrom(null); }}
+            onPaneClick={() => { setSel(null); setAddingFrom(null); setLineSel(null); }}
             selectionOnDrag={eraseMode}
             panOnDrag={!eraseMode}
             nodesDraggable={!eraseMode}
@@ -587,13 +616,14 @@ function Editor() {
           >
             <Background gap={20} size={1.2} color="var(--grid)" />
             <Controls showInteractive={false} position="bottom-left" />
+            <DottedLines lines={diagram.lines ?? []} selectedId={lineSel} version={rfNodes} onSelect={(id) => { setLineSel(id); if (id) setSel(null); }} onChange={changeLine} onDelete={deleteLine} />
           </ReactFlow>
 
           <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Node</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
-            <Button size="sm" variant={dottedMode ? "default" : "secondary"} className="shadow-sm" onClick={() => setDottedMode((v) => !v)} aria-pressed={dottedMode} title="New connections are drawn as dotted lines">
-              <Minus className="[stroke-dasharray:3_3]" /> {dottedMode ? "Dotted: on" : "Dotted line"}
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={addLine} title="Add a dotted line you can attach to pipes">
+              <Minus className="[stroke-dasharray:3_3]" /> Dotted line
             </Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={addText}><Type /> Text</Button>
             <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => setEraseMode((v) => !v)} aria-pressed={eraseMode}>
@@ -864,7 +894,6 @@ function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, o
         <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
       </div>
-      <Button size="sm" variant="outline" className="w-full" onClick={onToggleDashed}><Minus /> {dashed ? "Make solid pipe" : "Make dotted line"}</Button>
     </div>
   );
 }
@@ -900,18 +929,6 @@ function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
           <div className="space-y-1">
             <Label className="text-xs">Pipe size (inches, optional)</Label>
             <Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. 1" className="font-mono" />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Line style</Label>
-            <div className="flex gap-1">
-              <button type="button" aria-pressed={!dashed} onClick={() => setDashed(false)} className={cn("flex-1 rounded border px-2 py-1.5 text-xs hover:bg-accent", !dashed && "border-primary bg-accent")}>
-                Solid pipe
-              </button>
-              <button type="button" aria-pressed={dashed} onClick={() => setDashed(true)} className={cn("flex flex-1 items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs hover:bg-accent", dashed && "border-primary bg-accent")}>
-                <svg viewBox="0 0 24 8" className="h-2 w-6" aria-hidden="true"><line x1="1" y1="4" x2="23" y2="4" stroke="currentColor" strokeWidth="2" strokeDasharray="4 3" /></svg>
-                Dotted line
-              </button>
-            </div>
           </div>
         </div>
         <DialogFooter>

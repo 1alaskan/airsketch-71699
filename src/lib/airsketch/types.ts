@@ -48,6 +48,21 @@ export interface DText {
   y: number;
 }
 
+/** End of a free dotted line: grounded on a pipe (edge + fraction t along it) or free at x/y. */
+export interface DLineEnd {
+  x: number;
+  y: number;
+  edge?: string | undefined;
+  t?: number | undefined;
+}
+
+/** Standalone dotted line with two grounding points; not a pipe, not equipment. */
+export interface DLine {
+  id: string;
+  a: DLineEnd;
+  b: DLineEnd;
+}
+
 export interface Question {
   id: string;
   text: string;
@@ -59,6 +74,7 @@ export interface Diagram {
   edges: DEdge[];
   questions: Question[];
   texts?: DText[];
+  lines?: DLine[];
   seq: number;
   lastRef: string | null;
 }

@@ -19,3 +19,4 @@
 - Equipment pickers (the Add pipe dialog) list each item as its card number followed by the readable type from TYPE_LABELS (src/lib/airsketch/config.ts); add new node types to that map so pickers never show a raw type key.
 - Re-measure equipment connection dots (updateNodeInternals) after the card pop-in animation ends; dots measured mid-animation leave pipe ends and arrowheads hidden inside cards.
 - Canvas text boxes live in Diagram.texts (not nodes) so they are never numbered, laid out, piped or seen as equipment; dotted lines are ordinary edges with dashed=true so they share pipe dots, routing and editing.
+- Free dotted lines live in Diagram.lines (not edges) with two ends that snap to any point on a rendered pipe path (stored as edge id + fraction) or to equipment dots; grounded ends are re-read from the pipe path so they follow the pipe.
