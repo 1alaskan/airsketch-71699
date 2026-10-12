@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2,
+  BoxSelect, Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,6 +105,7 @@ function Editor() {
   const { diagram } = h;
   const rf = useReactFlow();
   const [eraseMode, setEraseMode] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
   const [lineSel, setLineSel] = useState<string | null>(null);
   const eraseSel = useRef<string[]>([]);
   const interpretFn = useServerFn(interpret);
@@ -681,7 +682,7 @@ function Editor() {
         {/* Canvas */}
         <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]">
           <ReactFlow
-            className={cn(!dragging && "rf-auto", eraseMode && "cursor-crosshair")}
+            className={cn(!dragging && "rf-auto", (eraseMode || selectMode) && "cursor-crosshair")}
             nodes={rfNodes}
             edges={built.edges}
             nodeTypes={nodeTypes}
@@ -702,8 +703,8 @@ function Editor() {
             onNodeClick={(_, n) => !eraseMode && n.type !== "textbox" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={() => { setSel(null); setAddingFrom(null); setLineSel(null); }}
-            selectionOnDrag={eraseMode}
-            panOnDrag={!eraseMode}
+            selectionOnDrag={eraseMode || selectMode}
+            panOnDrag={!eraseMode && !selectMode}
             nodesDraggable={!eraseMode}
             selectionKeyCode="Shift"
             multiSelectionKeyCode={["Meta", "Control"]}
@@ -747,13 +748,21 @@ function Editor() {
               <Minus className="[stroke-dasharray:3_3]" /> Dotted line
             </Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={addText}><Type /> Text</Button>
-            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => setEraseMode((v) => !v)} aria-pressed={eraseMode}>
+            <Button size="sm" variant={selectMode ? "default" : "secondary"} className="shadow-sm" onClick={() => { setSelectMode((v) => !v); setEraseMode(false); }} aria-pressed={selectMode}>
+              <BoxSelect /> {selectMode ? "Done selecting" : "Select area"}
+            </Button>
+            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => { setEraseMode((v) => !v); setSelectMode(false); }} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
             </Button>
           </div>
           {eraseMode && (
             <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
               Drag a box over equipment to delete it
+            </div>
+          )}
+          {selectMode && (
+            <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+              Drag a box over items to highlight them, then drag any one to move the group
             </div>
           )}
 
