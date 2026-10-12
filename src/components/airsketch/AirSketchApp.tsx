@@ -705,6 +705,8 @@ function Editor() {
             selectionOnDrag={eraseMode}
             panOnDrag={!eraseMode}
             nodesDraggable={!eraseMode}
+            selectionKeyCode="Shift"
+            multiSelectionKeyCode={["Meta", "Control"]}
             onSelectionChange={({ nodes }) => { eraseSel.current = nodes.map((n) => n.id).filter((id) => !id.startsWith("__")); }}
             onSelectionEnd={() => {
               if (!eraseMode) return;
