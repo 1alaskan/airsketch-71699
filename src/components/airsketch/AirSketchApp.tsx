@@ -682,7 +682,7 @@ function Editor() {
         {/* Canvas */}
         <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]">
           <ReactFlow
-            className={cn(!dragging && "rf-auto", eraseMode && "cursor-crosshair")}
+            className={cn(!dragging && "rf-auto", (eraseMode || selectMode) && "cursor-crosshair")}
             nodes={rfNodes}
             edges={built.edges}
             nodeTypes={nodeTypes}
@@ -703,8 +703,8 @@ function Editor() {
             onNodeClick={(_, n) => !eraseMode && n.type !== "textbox" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={() => { setSel(null); setAddingFrom(null); setLineSel(null); }}
-            selectionOnDrag={eraseMode}
-            panOnDrag={!eraseMode}
+            selectionOnDrag={eraseMode || selectMode}
+            panOnDrag={!eraseMode && !selectMode}
             nodesDraggable={!eraseMode}
             selectionKeyCode="Shift"
             multiSelectionKeyCode={["Meta", "Control"]}
