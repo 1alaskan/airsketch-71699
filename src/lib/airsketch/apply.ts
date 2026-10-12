@@ -130,6 +130,20 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
         summary.push(`Set ${a ? nodeName(a) : "?"} → ${b ? nodeName(b) : "?"} to ${formatSize(e.size)}.`);
         break;
       }
+      case "set_line_style": {
+        const e = resolveEdge(d, input.edge_id);
+        if (!e) {
+          summary.push("Couldn't find that line.");
+          break;
+        }
+        const dotted = String(input.style ?? "").toLowerCase() !== "solid";
+        e.dashed = dotted ? true : undefined;
+        d.lastRef = e.id;
+        const a = d.nodes.find((n) => n.id === e.source);
+        const b = d.nodes.find((n) => n.id === e.target);
+        summary.push(`${a ? nodeName(a) : "?"} → ${b ? nodeName(b) : "?"} is now ${dotted ? "a dotted line" : "a solid pipe"}.`);
+        break;
+      }
       case "update_node": {
         const n = resolveNode(d, input.id);
         if (!n) {
