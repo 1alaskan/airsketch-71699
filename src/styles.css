@@ -105,6 +105,7 @@
 }
 .react-flow__edge.selected.nitrogen-pipe .react-flow__edgeupdater { stroke: var(--pipe-nitrogen); }
 .react-flow__edgeupdater:active { cursor: grabbing; }
+.react-flow__edgeupdater { r: 5; }
 .react-flow__handle:hover, .react-flow__handle.connectingfrom, .react-flow__handle.valid { transform: translate(-50%, -50%) scale(1.5) !important; }
 .react-flow__handle.react-flow__handle-left:hover, .react-flow__handle.react-flow__handle-right:hover { transform: translate(-50%, -50%) scale(1.5); }
 

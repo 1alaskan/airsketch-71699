@@ -166,7 +166,7 @@ export function DottedLines({ lines, nitrogenEdges, selectedId, version, onSelec
               r={r}
               fill={grounded ? ink : "var(--card)"}
               stroke={sel ? "var(--primary)" : ink}
-              strokeWidth={2}
+              strokeWidth={1.5}
               style={{ pointerEvents: "all", cursor: "grab" }}
               onPointerDown={(e) => begin(l, part, e)}
             />
