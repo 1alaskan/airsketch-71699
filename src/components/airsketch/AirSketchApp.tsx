@@ -533,7 +533,11 @@ function Editor() {
         e.preventDefault();
         const d = structuredClone(h.ref.current);
         const id = `n${d.seq++}`;
-        d.nodes.push({ ...structuredClone(src), id, locked: true, x: (src.x ?? 0) + 40, y: (src.y ?? 0) + 40 });
+        // paste next to the original; if it wasn't pinned, use its laid-out spot
+        const base = src.x !== undefined
+          ? { x: src.x, y: src.y ?? 0 }
+          : computeLayout(d).pos.get(src.id) ?? { x: 0, y: 0 };
+        d.nodes.push({ ...structuredClone(src), id, locked: true, x: base.x + 40, y: base.y + 40 });
         d.lastRef = id;
         h.commit(d);
         setSel({ kind: "node", id });
