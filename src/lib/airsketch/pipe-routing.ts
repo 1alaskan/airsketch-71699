@@ -51,9 +51,19 @@ export function straightPipeRoute(a: PipeBox, b: PipeBox, obstacles: PipeBox[] =
     const previous = points[i];
     return previous ? blockedSegment(previous, p, padded) : false;
   })) return direct;
-  const start = points[0], end = points.at(-1);
-  if (!start || !end) return direct;
-  const boxes = [...padded, a, b];
+  const sourceEnd = points[0], targetEnd = points.at(-1);
+  if (!sourceEnd || !targetEnd) return direct;
+  // Leave/enter perpendicular to the card, not along its border. A clear
+  // approach keeps the arrow outside the card and pointing into the equipment.
+  const outside = (p: Point, box: PipeBox): Point => {
+    if (p.x === box.x) return { x: p.x - 28, y: p.y };
+    if (p.x === box.x + box.w) return { x: p.x + 28, y: p.y };
+    if (p.y === box.y) return { x: p.x, y: p.y - 28 };
+    return { x: p.x, y: p.y + 28 };
+  };
+  const start = outside(sourceEnd, a), end = outside(targetEnd, b);
+  const boxes = [...padded, ...[a, b].map((box) => ({ x: box.x - 12, y: box.y - 12, w: box.w + 24, h: box.h + 24 }))];
+  if (blockedSegment(sourceEnd, start, padded) || blockedSegment(end, targetEnd, padded)) return ["", direct[1], direct[2]];
   const xs = [...new Set([start.x, end.x, ...boxes.flatMap((r) => [r.x, r.x + r.w])])].sort((x, y) => x - y);
   const ys = [...new Set([start.y, end.y, ...boxes.flatMap((r) => [r.y, r.y + r.h])])].sort((x, y) => x - y);
   const grid = xs.flatMap((x) => ys.map((y) => ({ x, y })));
@@ -97,11 +107,12 @@ export function straightPipeRoute(a: PipeBox, b: PipeBox, obstacles: PipeBox[] =
   }
   // Overlapping cards can physically enclose an endpoint; do not draw through them.
   if (!finished) return ["", direct[1], direct[2]];
-  const route: Point[] = [];
+  const route: Point[] = [targetEnd];
   for (let key: string | undefined = finished; key; key = previous.get(key)) {
     const point = grid[Number(key.split(":")[0])];
     if (point) route.unshift(point);
   }
+  route.unshift(sourceEnd);
   const simplified = route.filter((p, i) => {
     const before = route[i - 1], after = route[i + 1];
     return !before || !after || !((before.x === p.x && p.x === after.x) || (before.y === p.y && p.y === after.y));
