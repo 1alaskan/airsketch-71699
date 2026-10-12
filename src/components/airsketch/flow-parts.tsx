@@ -9,6 +9,7 @@ import {
   useInternalNode,
   useNodeId,
   useStore,
+  useUpdateNodeInternals,
   type EdgeProps,
   type Node,
   type NodeProps,
