@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  BoxSelect, Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2,
+  BoxSelect, Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1002,6 +1002,8 @@ function Editor() {
           className="h-8 w-full min-w-0 flex-1 font-medium sm:max-w-xs"
         />
         <div className="flex flex-wrap items-center gap-1">
+          <Button size="sm" variant="outline" onClick={() => { setLibrary(saveCurrent()); setLibOpen(true); }} aria-label="My diagrams"><FolderOpen /> <span className="hidden md:inline">Diagrams ({library.length})</span></Button>
+          <DiagramLibrary open={libOpen} onOpenChange={setLibOpen} list={library} currentId={currentId} onOpen={openDiagram} onNew={newDiagram} onDuplicate={duplicateDiagram} onDelete={deleteDiagram} />
           <Button size="sm" variant="ghost" onClick={h.undo} disabled={!h.canUndo} aria-label="Undo"><Undo2 /> <span className="hidden lg:inline">Undo</span></Button>
           <Button size="sm" variant="ghost" onClick={h.redo} disabled={!h.canRedo} aria-label="Redo"><Redo2 /> <span className="hidden lg:inline">Redo</span></Button>
           <div className="mx-1 h-5 w-px bg-border" />
