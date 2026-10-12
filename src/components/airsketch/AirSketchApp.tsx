@@ -894,7 +894,6 @@ function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, o
         <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
       </div>
-      <Button size="sm" variant="outline" className="w-full" onClick={onToggleDashed}><Minus /> {dashed ? "Make solid pipe" : "Make dotted line"}</Button>
     </div>
   );
 }
@@ -930,18 +929,6 @@ function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
           <div className="space-y-1">
             <Label className="text-xs">Pipe size (inches, optional)</Label>
             <Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. 1" className="font-mono" />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Line style</Label>
-            <div className="flex gap-1">
-              <button type="button" aria-pressed={!dashed} onClick={() => setDashed(false)} className={cn("flex-1 rounded border px-2 py-1.5 text-xs hover:bg-accent", !dashed && "border-primary bg-accent")}>
-                Solid pipe
-              </button>
-              <button type="button" aria-pressed={dashed} onClick={() => setDashed(true)} className={cn("flex flex-1 items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs hover:bg-accent", dashed && "border-primary bg-accent")}>
-                <svg viewBox="0 0 24 8" className="h-2 w-6" aria-hidden="true"><line x1="1" y1="4" x2="23" y2="4" stroke="currentColor" strokeWidth="2" strokeDasharray="4 3" /></svg>
-                Dotted line
-              </button>
-            </div>
           </div>
         </div>
         <DialogFooter>
