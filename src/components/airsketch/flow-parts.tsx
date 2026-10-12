@@ -64,7 +64,7 @@ export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?:
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
-const BASE_H = 168;
+const BASE_H = 184;
 
 /** Live scale factor: how much bigger (or smaller) the card is than default. */
 function useCardScale() {
@@ -116,14 +116,14 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
         <div className="flex flex-col items-center gap-1" style={{ width: BASE_W - 16, transform: `scale(${s})` }}>
           {isCustomer ? <PlantIcon className="h-28 w-28 text-steel" /> : <EquipmentImage node={n} />}
           {/* Type leads the card in black; the model sits under it in small grey. */}
-          <div className="w-full truncate text-center text-sm font-semibold">
+          <div className="w-full truncate text-center text-lg font-semibold">
             {isCustomer
               ? TYPE_LABELS.customer
               : n.label && n.label.trim().toLowerCase() === (TYPE_LABELS[n.type] ?? n.type).trim().toLowerCase()
                 ? n.label
                 : <>{n.label ? `${n.label} · ` : ""}{TYPE_LABELS[n.type] ?? n.type}</>}
           </div>
-          <div className="w-full truncate text-center font-mono text-[10px] font-medium tracking-wider text-muted-foreground">
+          <div className="w-full truncate text-center font-mono text-sm font-medium tracking-wider text-muted-foreground">
             {isCustomer
               ? n.label && n.label.trim().toLowerCase() !== TYPE_LABELS.customer.trim().toLowerCase()
                 ? n.label
