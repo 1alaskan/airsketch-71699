@@ -16,7 +16,7 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { cn } from "@/lib/utils";
-import { modelImageUrl } from "@/lib/airsketch/config";
+import { modelImageUrl, TYPE_LABELS } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
 import { straightPipeRoute } from "@/lib/airsketch/pipe-routing";
 import type { DNode } from "@/lib/airsketch/types";
