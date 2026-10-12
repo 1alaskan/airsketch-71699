@@ -30,7 +30,7 @@ import { computeLayout, COL_W } from "@/lib/airsketch/layout";
 import { facingHandle, repairSplitJunctions } from "@/lib/airsketch/pipe-routing";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
-import { emptyDiagram, type Diagram, type NodeType, type ToolCall } from "@/lib/airsketch/types";
+import { emptyDiagram, type Diagram, type DNode, type NodeType, type ToolCall } from "@/lib/airsketch/types";
 import { useSpeech } from "@/hooks/use-speech";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 import { DottedLines } from "./dotted-lines";
@@ -512,6 +512,40 @@ function Editor() {
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [h]);
+
+  // Ctrl/Cmd+C copies the selected component, Ctrl/Cmd+V pastes a duplicate
+  const clipboard = useRef<DNode | null>(null);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "c") {
+        if (sel?.kind !== "node") return;
+        const n = h.ref.current.nodes.find((x) => x.id === sel.id);
+        if (!n) return;
+        clipboard.current = structuredClone(n);
+        toast("Copied — Ctrl+V to paste");
+      } else if (key === "v") {
+        const src = clipboard.current;
+        if (!src) return;
+        e.preventDefault();
+        const d = structuredClone(h.ref.current);
+        const id = `n${d.seq++}`;
+        // paste next to the original; if it wasn't pinned, use its laid-out spot
+        const base = src.x !== undefined
+          ? { x: src.x, y: src.y ?? 0 }
+          : computeLayout(d).pos.get(src.id) ?? { x: 0, y: 0 };
+        d.nodes.push({ ...structuredClone(src), id, locked: true, x: base.x + 40, y: base.y + 40 });
+        d.lastRef = id;
+        h.commit(d);
+        setSel({ kind: "node", id });
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [sel, h]);
 
   // Enter closes an open Equipment/Pipe panel even when nothing was edited —
   // unless a field, button, dropdown or dialog is the thing that owns the keypress.
