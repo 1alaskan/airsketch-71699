@@ -325,11 +325,20 @@ function Editor() {
     };
     // Slide b onto a's line; if b can't reach it (both docked), try sliding a instead.
     let a: DLineEnd = { ...l.a, ...pa };
-    const b: DLineEnd = slide({ ...l.b, ...pb }, pa);
-    const residual = off(resolve(b), pa);
+    let b: DLineEnd = slide({ ...l.b, ...pb }, pa);
+    let residual = off(resolve(b), pa);
     if (residual > 4) {
       const a2 = slide({ ...l.a, ...pa }, resolve(b));
-      if (off(resolve(a2), resolve(b)) < residual) a = a2;
+      if (off(resolve(a2), resolve(b)) < residual) { a = a2; residual = off(resolve(a2), resolve(b)); }
+    }
+    // Both ends docked and no docking point lines up: free the end that moves
+    // least and place it exactly on the anchor line so the line is straight.
+    if (residual > 4) {
+      const freeB: DLineEnd = horiz ? { x: pb.x, y: pa.y } : { x: pa.x, y: pb.y };
+      const freeA: DLineEnd = horiz ? { x: pa.x, y: pb.y } : { x: pb.x, y: pa.y };
+      const moveB = Math.hypot(freeB.x - pb.x, freeB.y - pb.y);
+      const moveA = Math.hypot(freeA.x - pa.x, freeA.y - pa.y);
+      if (moveB <= moveA) b = freeB; else a = freeA;
     }
     changeLine(id, a, b);
   }, [h, rf, changeLine]);
