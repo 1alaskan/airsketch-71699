@@ -21,6 +21,21 @@ export const KNOWN_MODELS: KnownModel[] = [
 
 export const NODE_TYPES: NodeType[] = ["compressor", "separator", "filter", "dryer", "nitrogen", "receiver", "drain", "valve", "customer", "other"];
 
+/** Human-readable equipment type, as shown in pickers: "6 Nitrogen generator". */
+export const TYPE_LABELS: Record<NodeType, string> = {
+  compressor: "Compressor",
+  separator: "Separator",
+  filter: "Filter",
+  dryer: "Dryer",
+  nitrogen: "Nitrogen generator",
+  receiver: "Tank",
+  drain: "Drain",
+  valve: "Valve",
+  customer: "Customer",
+  other: "Other",
+};
+
+
 /** Every tank — wet, dry or receiver — is simply modelled as "Tank". */
 export const TANK_MODEL = "Tank";
 
