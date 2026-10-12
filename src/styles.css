@@ -92,7 +92,7 @@
 .react-flow__edge-path { stroke: var(--pipe); stroke-width: 2.5; }
 .react-flow__edge.nitrogen-pipe .react-flow__edge-path { stroke: var(--pipe-nitrogen); }
 .react-flow__edge.selected .react-flow__edge-path { stroke-width: 4; }
-.react-flow__handle { background: var(--pipe); width: 14px; height: 14px; border: 2px solid var(--card); cursor: crosshair; transition: transform 0.15s, opacity 0.15s; opacity: 0; }
+.react-flow__handle { background: var(--pipe); width: 7px; height: 7px; border: 1px solid var(--card); cursor: crosshair; transition: transform 0.15s, opacity 0.15s; opacity: 0; }
 .react-flow:has(.react-flow__connectionline) .react-flow__handle { opacity: 1; }
 .react-flow__node.adding-from .react-flow__handle { opacity: 1; }
 .react-flow__node.selected .react-flow__handle { opacity: 1; }
@@ -105,6 +105,7 @@
 }
 .react-flow__edge.selected.nitrogen-pipe .react-flow__edgeupdater { stroke: var(--pipe-nitrogen); }
 .react-flow__edgeupdater:active { cursor: grabbing; }
+.react-flow__edgeupdater { r: 5; }
 .react-flow__handle:hover, .react-flow__handle.connectingfrom, .react-flow__handle.valid { transform: translate(-50%, -50%) scale(1.5) !important; }
 .react-flow__handle.react-flow__handle-left:hover, .react-flow__handle.react-flow__handle-right:hover { transform: translate(-50%, -50%) scale(1.5); }
 

@@ -145,7 +145,7 @@ export function DottedLines({ lines, nitrogenEdges, selectedId, version, onSelec
     setDrag({ id: l.id, part, start: p, a: keepA, b: keepB, cur: { a: keepA, b: keepB } });
   };
 
-  const r = 7 / Math.max(zoom, 0.4);
+  const r = 3.5 / Math.max(zoom, 0.4);
   return (
     <ViewportPortal>
       <svg className="dotted-lines-layer" style={{ position: "absolute", left: 0, top: 0, width: 1, height: 1, overflow: "visible", pointerEvents: "none", zIndex: 5 }}>
@@ -166,7 +166,7 @@ export function DottedLines({ lines, nitrogenEdges, selectedId, version, onSelec
               r={r}
               fill={grounded ? ink : "var(--card)"}
               stroke={sel ? "var(--primary)" : ink}
-              strokeWidth={2}
+              strokeWidth={1.5}
               style={{ pointerEvents: "all", cursor: "grab" }}
               onPointerDown={(e) => begin(l, part, e)}
             />
