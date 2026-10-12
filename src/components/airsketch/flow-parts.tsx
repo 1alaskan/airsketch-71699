@@ -120,7 +120,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
           </div>
           <div className="text-center text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             {isCustomer
-              ? "customer"
+              ? TYPE_LABELS.customer
               : n.label && n.label.trim().toLowerCase() === (TYPE_LABELS[n.type] ?? n.type).trim().toLowerCase()
                 ? n.label
                 : <>{n.label ? `${n.label} · ` : ""}{n.type}</>}
