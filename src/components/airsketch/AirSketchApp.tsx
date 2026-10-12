@@ -589,7 +589,7 @@ function Editor() {
             <Controls showInteractive={false} position="bottom-left" />
           </ReactFlow>
 
-          <div className="absolute left-3 top-3 flex gap-2">
+          <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Node</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode("customer", "To customer")}><Plus /> Customer</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode("valve", "Needle valve")}><Plus /> Needle valve</Button>
