@@ -694,8 +694,10 @@ function Editor() {
   }, [h]);
 
   // Ctrl/Cmd+C copies, Ctrl/Cmd+X cuts, Ctrl/Cmd+V pastes. Works for a single
-  // selected component and for a Select-area multi-selection.
-  const clipboard = useRef<DNode[]>([]);
+  // selected component, a selected pipe, and a Select-area multi-selection.
+  // Pipes between copied components come along; a pipe selected on its own can
+  // be copied too, but it only pastes when both its components are in the copy.
+  const clipboard = useRef<{ nodes: DNode[]; edges: DEdge[] }>({ nodes: [], edges: [] });
   // Last click on empty canvas: the spot where Ctrl+V drops the pasted copies.
   const pasteAt = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
