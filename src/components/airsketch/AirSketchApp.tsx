@@ -502,6 +502,7 @@ function Editor() {
         size: null,
         sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
         targetHandle: toTargetHandle(c.targetHandle),
+        userHandles: true,
       });
       d.lastRef = newId;
       return d;
@@ -522,6 +523,7 @@ function Editor() {
           sourceHandle: toSourceHandle(c.sourceHandle ?? "s1"),
           targetHandle: toTargetHandle(c.targetHandle),
           straight: undefined,
+          userHandles: true,
         });
       return d;
     });
