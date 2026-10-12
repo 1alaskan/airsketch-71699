@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { modelImageUrl, TYPE_LABELS } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
-import { straightPipeRoute } from "@/lib/airsketch/pipe-routing";
+import { pathHitsBoxes, straightPipeRoute } from "@/lib/airsketch/pipe-routing";
 import type { DNode } from "@/lib/airsketch/types";
 import { EquipmentIcon, PlantIcon } from "./icons";
 
@@ -187,6 +187,12 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     ly = (y1 + y2) / 2;
   } else {
     [path, lx, ly] = getSmoothStepPath({ ...props, borderRadius: 10 });
+  }
+  // Never let a pipe cut through another card: detour around it instead.
+  if (!props.data?.straight && sBox && tBox && pathHitsBoxes(path, obstacles)) {
+    const grow = (b: Box): Box => ({ x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 });
+    const [p2, x2, y2] = straightPipeRoute(grow(sBox), grow(tBox), obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
+    if (p2 && !pathHitsBoxes(p2, obstacles)) { path = p2; lx = x2; ly = y2; }
   }
   const size = props.data?.size ?? null;
   return (

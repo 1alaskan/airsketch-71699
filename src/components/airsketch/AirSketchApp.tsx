@@ -414,8 +414,40 @@ function Editor() {
   };
 
   // manual edits
-  const onDragStop = (_: unknown, node: Node) => {
+  const onDragStop = (_: unknown, node: Node, dragged: Node[] = [node]) => {
     setDragging(false);
+    // Group drag: save every moved item at its new spot together, so nothing snaps back.
+    if (dragged.length > 1) {
+      const moved = new Set(dragged.map((m) => m.id));
+      update((d) => {
+        for (const m of dragged) {
+          const t = d.texts?.find((x) => x.id === m.id);
+          if (t) { t.x = m.position.x; t.y = m.position.y; continue; }
+          const n = d.nodes.find((x) => x.id === m.id);
+          if (n) Object.assign(n, { locked: true, x: m.position.x, y: m.position.y });
+        }
+        for (const other of d.nodes) {
+          if (moved.has(other.id) || (other.locked && other.x !== undefined)) continue;
+          const live = rf.getNode(other.id);
+          if (live) Object.assign(other, { locked: true, x: live.position.x, y: live.position.y });
+        }
+        const boxOf = (id: string) => {
+          const m = dragged.find((x) => x.id === id) ?? rf.getNode(id);
+          return m ? { x: m.position.x, y: m.position.y, w: m.measured?.width ?? m.width ?? 176, h: m.measured?.height ?? m.height ?? 168 } : null;
+        };
+        for (const e of d.edges) {
+          if (e.userHandles || e.straight) continue;
+          if (!moved.has(e.source) && !moved.has(e.target)) continue;
+          if (moved.has(e.source) && moved.has(e.target)) continue; // moved together: keep as is
+          const a = boxOf(e.source), b = boxOf(e.target);
+          if (!a || !b) continue;
+          e.sourceHandle = facingHandle(a, b, true);
+          e.targetHandle = facingHandle(b, a, false);
+        }
+        return d;
+      });
+      return;
+    }
     if (node.type === "textbox") {
       update((d) => { const t = d.texts?.find((x) => x.id === node.id); if (t) { t.x = node.position.x; t.y = node.position.y; } return d; });
       return;

@@ -132,14 +132,33 @@ export function straightPipeRoute(a: PipeBox, b: PipeBox, obstacles: PipeBox[] =
   return [simplified.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" "), lx, ly];
 }
 
-/** Choose the side of the inserted card facing the other end of the pipe. */
+/** Choose the side of the card facing the other end of the pipe. Side exits
+ *  win whenever the cards don't overlap side-to-side, so a pipe only leaves
+ *  from the top/bottom when the other card is really stacked above/below. */
 export function facingHandle(box: PipeBox, other: PipeBox, source: boolean): string {
   const dx = other.x + other.w / 2 - (box.x + box.w / 2);
   const dy = other.y + other.h / 2 - (box.y + box.h / 2);
-  if (Math.abs(dx / box.w) >= Math.abs(dy / box.h)) {
+  const xOverlap = Math.min(box.x + box.w, other.x + other.w) - Math.max(box.x, other.x);
+  const yOverlap = Math.min(box.y + box.h, other.y + other.h) - Math.max(box.y, other.y);
+  const horizontal = xOverlap <= 0 ? true : yOverlap > 0 ? Math.abs(dx / box.w) >= Math.abs(dy / box.h) : false;
+  if (horizontal) {
     return dx < 0 ? (source ? "ls1" : "t1") : (source ? "s1" : "rt1");
   }
   return dy < 0 ? (source ? "st1" : "tt1") : (source ? "sb1" : "tb1");
+}
+
+/** Does an SVG path (M/L/Q points) run through any of the boxes? */
+export function pathHitsBoxes(path: string, boxes: PipeBox[]): boolean {
+  const pts = [...path.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+  const inner = boxes.map((b) => ({ x: b.x + 2, y: b.y + 2, w: b.w - 4, h: b.h - 4 }));
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!, b = pts[i]!;
+    for (let s = 0; s <= 20; s++) {
+      const x = a.x + ((b.x - a.x) * s) / 20, y = a.y + ((b.y - a.y) * s) / 20;
+      if (inner.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)) return true;
+    }
+  }
+  return false;
 }
 
 /** Repair old split junctions that were always connected left-in/right-out. */
