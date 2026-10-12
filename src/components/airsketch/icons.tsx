@@ -61,6 +61,13 @@ export function EquipmentIcon({ type, className }: { type: NodeType; className?:
           <path d="M32 50v8M27 54l5 4 5-4" />
         </g>
       )}
+      {type === "valve" && (
+        <g {...p}>
+          <path d="M6 40h52" />
+          <path d="M20 32l24 16M20 48l24-16" />
+          <path d="M32 40V22M24 22h16M32 22v-8" />
+        </g>
+      )}
       {type === "other" && (
         <g {...p}>
           <rect x="12" y="12" width="40" height="40" rx="6" />

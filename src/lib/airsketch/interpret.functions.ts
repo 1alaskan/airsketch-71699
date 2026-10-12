@@ -4,7 +4,7 @@ import type { Diagram, ToolCall } from "./types";
 
 const MODEL = "anthropic/claude-haiku-4-5";
 
-const nodeTypeEnum = ["compressor", "dryer", "filter", "separator", "receiver", "drain", "nitrogen", "customer", "other"];
+const nodeTypeEnum = ["compressor", "dryer", "filter", "separator", "receiver", "drain", "nitrogen", "valve", "customer", "other"];
 const ref = { type: "string", description: "Existing node: its number (e.g. 3), node id (e.g. n3), or model name — including ones added earlier in this response." };
 
 const TOOLS = [
