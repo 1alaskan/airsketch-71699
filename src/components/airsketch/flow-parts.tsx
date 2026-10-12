@@ -84,8 +84,12 @@ function EquipmentImage({ node }: { node: DNode }) {
   return <EquipmentIcon type={node.type} className="h-28 w-28 text-steel" />;
 }
 
-export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
+export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>) {
   const n = data.node;
+  // The pop-in animation scales the card while React Flow first measures the
+  // dots, which leaves pipe ends (and arrowheads) inside the card. Re-measure
+  // once the animation finishes so every pipe ends at the real dot.
+  const updateNodeInternals = useUpdateNodeInternals();
   const isCustomer = n.type === "customer";
   const missing = !n.model && !isCustomer;
   const s = useCardScale();
@@ -96,6 +100,7 @@ export function EquipmentNode({ data, selected }: NodeProps<EquipmentNodeT>) {
         isCustomer ? "border-dashed border-steel/40 bg-muted" : missing ? "border-warning bg-warning-soft" : "border-border",
         selected && "ring-2 ring-ring ring-offset-2",
       )}
+      onAnimationEnd={() => updateNodeInternals(id)}
     >
       <NodeResizer isVisible={selected} minWidth={140} minHeight={140} lineClassName="!border-primary/40" handleClassName="!h-2.5 !w-2.5 !rounded-sm !border-primary !bg-card" />
       <SideHandles />
