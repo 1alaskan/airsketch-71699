@@ -17,3 +17,4 @@
 - Persist orthogonal routing on replacement edges and choose the inserted node's incoming/outgoing sides toward the neighboring equipment, preserving outer handles; this prevents diagonal split runs and reversed-direction U-turns. Keep split-side selection and legacy junction repair in the shared pipe-routing module.
 - Straighten uses shared obstacle-aware pipe-routing geometry and live measured equipment bounds: prefer common horizontal/vertical runs, otherwise square detours with clearance; never move equipment, cross other cards, or draw diagonal lines.
 - Equipment pickers (the Add pipe dialog) list each item as its card number followed by the readable type from TYPE_LABELS (src/lib/airsketch/config.ts); add new node types to that map so pickers never show a raw type key.
+- Re-measure equipment connection dots (updateNodeInternals) after the card pop-in animation ends; dots measured mid-animation leave pipe ends and arrowheads hidden inside cards.
