@@ -843,7 +843,7 @@ function EdgeEditor({ label, size, onChange, onDelete, onDone, onStraighten }: {
 }
 
 function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
-  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; num?: number; type: string }[]; onAdd: (s: string, t: string, size: string | null) => void;
+  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; num: number | undefined; type: string }[]; onAdd: (s: string, t: string, size: string | null) => void;
 }) {
   const [s, setS] = useState("");
   const [t, setT] = useState("");
