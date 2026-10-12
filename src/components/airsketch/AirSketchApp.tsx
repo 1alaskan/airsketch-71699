@@ -748,13 +748,21 @@ function Editor() {
               <Minus className="[stroke-dasharray:3_3]" /> Dotted line
             </Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={addText}><Type /> Text</Button>
-            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => setEraseMode((v) => !v)} aria-pressed={eraseMode}>
+            <Button size="sm" variant={selectMode ? "default" : "secondary"} className="shadow-sm" onClick={() => { setSelectMode((v) => !v); setEraseMode(false); }} aria-pressed={selectMode}>
+              <BoxSelect /> {selectMode ? "Done selecting" : "Select area"}
+            </Button>
+            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => { setEraseMode((v) => !v); setSelectMode(false); }} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
             </Button>
           </div>
           {eraseMode && (
             <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
               Drag a box over equipment to delete it
+            </div>
+          )}
+          {selectMode && (
+            <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+              Drag a box over items to highlight them, then drag any one to move the group
             </div>
           )}
 
