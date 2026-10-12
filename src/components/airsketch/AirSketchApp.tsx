@@ -644,6 +644,7 @@ function Editor() {
     toast("Pipe added — set its size in the editor.");
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
+    connectedRef.current = true;
     dragFrom.current = null;
     if (old.id.startsWith("__") || !c.source || !c.target || c.source === c.target) return;
     update((d) => {
