@@ -150,7 +150,7 @@ function Editor() {
     const { pos } = computeLayout(diagram);
     const nodes: Node[] = diagram.nodes.map((n, i) => ({
       id: n.id,
-      type: "equipment",
+      type: n.type === "junction" ? "junction" : "equipment",
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n, num: n.num ?? i + 1 },
       className: cn(addingFrom === n.id && "adding-from", sel?.kind === "edge" && diagram.edges.some((e) => e.id === sel.id && (e.source === n.id || e.target === n.id)) && "pipe-end-edit"),
