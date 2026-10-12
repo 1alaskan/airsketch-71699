@@ -60,7 +60,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
@@ -188,7 +188,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   const size = props.data?.size ?? null;
   return (
     <>
-      <BaseEdge path={path} {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})} />
+      <BaseEdge path={path} {...(props.data?.dashed ? { style: { ...props.style, strokeDasharray: "8 6" } } : props.style ? { style: props.style } : {})} {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})} />
       {(
         <EdgeLabelRenderer>
           <div
@@ -206,5 +206,24 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   );
 }
 
-export const nodeTypes = { equipment: EquipmentNode };
+export type TextBoxNodeT = Node<{ text: string; onChange: (text: string) => void }, "textbox">;
+
+/** Free text box: drag by its border, type inside. */
+export function TextBoxNode({ data, selected }: NodeProps<TextBoxNodeT>) {
+  const [v, setV] = useState(data.text);
+  return (
+    <div className={cn("rounded-md border border-dashed bg-card/90 p-1.5 shadow-sm", selected ? "border-primary" : "border-border")}>
+      <textarea
+        className="nodrag nowheel block min-h-10 w-56 resize bg-transparent text-sm outline-none"
+        value={v}
+        placeholder="Type a note…"
+        autoFocus={!data.text}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={() => v !== data.text && data.onChange(v)}
+      />
+    </div>
+  );
+}
+
+export const nodeTypes = { equipment: EquipmentNode, textbox: TextBoxNode };
 export const edgeTypes = { pipe: PipeEdge };

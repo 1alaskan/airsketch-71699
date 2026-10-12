@@ -36,6 +36,16 @@ export interface DEdge {
   straight?: boolean | undefined;
   /** Split pipes use only horizontal/vertical runs, never diagonal lanes. */
   orthogonal?: boolean | undefined;
+  /** Dotted line (e.g. signal/control or future line) instead of a solid pipe. */
+  dashed?: boolean | undefined;
+}
+
+/** Free text box placed on the canvas; not equipment, never numbered. */
+export interface DText {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
 }
 
 export interface Question {
@@ -48,6 +58,7 @@ export interface Diagram {
   nodes: DNode[];
   edges: DEdge[];
   questions: Question[];
+  texts?: DText[];
   seq: number;
   lastRef: string | null;
 }
