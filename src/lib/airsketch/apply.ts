@@ -34,8 +34,10 @@ function nitrogenType(n: { type: NodeType; model: string | null; label: string; 
 /** Number every node 1..n in diagram order, so numbers stay gap-free.
  *  Customers are always numbered last, so a customer is always the highest number. */
 export function renumber(d: Diagram): Diagram {
-  const ordered = [...d.nodes.filter((n) => n.type !== "customer"), ...d.nodes.filter((n) => n.type === "customer")];
+  const ordered = [...d.nodes.filter((n) => n.type !== "customer" && n.type !== "junction"), ...d.nodes.filter((n) => n.type === "customer")];
   ordered.forEach((n, i) => (n.num = i + 1));
+  // Junction dots are pipe fittings, not equipment: never numbered.
+  for (const n of d.nodes) if (n.type === "junction") n.num = undefined;
   return d;
 }
 
