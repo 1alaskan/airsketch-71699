@@ -738,9 +738,9 @@ function Editor() {
           d.nodes.push({ ...structuredClone(src), id, locked: true, x: base.x + 40, y: base.y + 40 });
           newIds.push(id);
         }
-        d.lastRef = newIds[newIds.length - 1];
+        d.lastRef = newIds[newIds.length - 1]!;
         h.commit(d);
-        setSel(newIds.length === 1 ? { kind: "node", id: newIds[0] } : null);
+        setSel(newIds.length === 1 ? { kind: "node", id: newIds[0]! } : null);
       }
     };
     window.addEventListener("keydown", k);
