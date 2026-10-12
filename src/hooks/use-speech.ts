@@ -36,6 +36,7 @@ export function useSpeech(onUtterance: (text: string) => void) {
   const ignoreRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const introTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelRef = useRef(false);
   const cbRef = useRef(onUtterance);
   cbRef.current = onUtterance;
 
@@ -89,6 +90,7 @@ export function useSpeech(onUtterance: (text: string) => void) {
       }
     };
     rec.onend = () => {
+      if (recRef.current !== rec) return; // superseded by a newer session
       ignoreRef.current = false;
       if (wantRef.current) {
         try { rec.start(); } catch { /* ignore */ }
@@ -100,6 +102,51 @@ export function useSpeech(onUtterance: (text: string) => void) {
     rec.start();
     setListening(true);
   }, [flush]);
+
+  /** Speak `text` with the mic closed, then (re)open the mic. */
+  const sayThenListen = useCallback((text: string) => {
+    const synth = window.speechSynthesis;
+    wantRef.current = false;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    finalRef.current = "";
+    interimRef.current = "";
+    setInterim("");
+    const old = recRef.current;
+    recRef.current = null;
+    try { old?.abort(); } catch { /* ignore */ }
+    setListening(false);
+    if (!synth) { beginRecognition(); return; }
+    setIntro(true);
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 1.05;
+    utter.lang = "en-US";
+    try { const v = pickUsVoice(synth); if (v) utter.voice = v; } catch { /* default voice */ }
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      if (introTimerRef.current) clearTimeout(introTimerRef.current);
+      setIntro(false);
+      if (!cancelRef.current) beginRecognition();
+    };
+    cancelRef.current = false;
+    utter.onend = open;
+    utter.onerror = open;
+    introTimerRef.current = setTimeout(open, 9000);
+    synth.speak(utter);
+  }, [beginRecognition]);
+
+  /** Speak a line without listening afterwards. */
+  const say = useCallback((text: string) => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "en-US";
+    try { const v = pickUsVoice(synth); if (v) utter.voice = v; } catch { /* default voice */ }
+    synth.speak(utter);
+  }, []);
 
   const start = useCallback(() => {
     if (listening || intro) return;
@@ -139,6 +186,7 @@ export function useSpeech(onUtterance: (text: string) => void) {
 
   const stop = useCallback(() => {
     wantRef.current = false;
+    cancelRef.current = true;
     if (timerRef.current) clearTimeout(timerRef.current);
     if (introTimerRef.current) clearTimeout(introTimerRef.current);
     try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
@@ -155,5 +203,5 @@ export function useSpeech(onUtterance: (text: string) => void) {
   }, []);
 
   const active = listening || intro;
-  return { supported, listening, intro, interim, start, stop, toggle: () => (active ? stop() : start()) };
+  return { supported, listening, intro, interim, start, stop, sayThenListen, say, toggle: () => (active ? stop() : start()) };
 }
