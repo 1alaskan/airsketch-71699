@@ -475,6 +475,21 @@ function Editor() {
         d.edges.push({ id: `e${d.seq++}`, source: node.id, target: e.target, size: e.size, sourceHandle: output, targetHandle: e.targetHandle ?? "t1", orthogonal: true });
         splitMsg = "Pipe split — the machine now sits in the line.";
       }
+      // Re-aim the pipes of the moved machine: each pipe that was not hand-drawn
+      // gets connection dots facing its neighbor, so moving a box never leaves
+      // giant loops crossing the drawing.
+      const movedBox = { x: n.x ?? 0, y: n.y ?? 0, w: node.measured?.width ?? node.width ?? 176, h: node.measured?.height ?? node.height ?? 168 };
+      const boxOf = (id: string) => {
+        if (id === node.id) return movedBox;
+        const end = rf.getNode(id);
+        return end ? { x: end.position.x, y: end.position.y, w: end.measured?.width ?? end.width ?? 176, h: end.measured?.height ?? end.height ?? 168 } : movedBox;
+      };
+      for (const e of d.edges) {
+        if (e.userHandles || e.straight) continue;
+        if (e.source !== node.id && e.target !== node.id) continue;
+        e.sourceHandle = facingHandle(boxOf(e.source), boxOf(e.target), true);
+        e.targetHandle = facingHandle(boxOf(e.target), boxOf(e.source), false);
+      }
       return d;
     });
     if (splitMsg) toast.success(splitMsg);
