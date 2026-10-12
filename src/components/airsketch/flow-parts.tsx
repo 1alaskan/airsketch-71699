@@ -24,33 +24,35 @@ import { EquipmentIcon, PlantIcon } from "./icons";
 // three connection dots per side, at 20% / 50% / 80% of the card height
 export const HANDLE_SPOTS = ["20%", "50%", "80%"] as const;
 
-/** Connection dots on all four sides so pipes can run in any direction. */
+/** Connection dots on all four sides so pipes can run in any direction.
+ *  Dots sit just outside the card border so pipes and arrowheads end at the
+ *  edge of the component instead of being hidden underneath it. */
 function SideHandles() {
   return (
     <>
       {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top }} />
+        <Handle key={`t${i}`} id={`t${i}`} type="target" position={Position.Left} style={{ top, left: -8 }} />
       ))}
       {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`ls${i}`} id={`ls${i}`} type="source" position={Position.Left} style={{ top }} />
+        <Handle key={`ls${i}`} id={`ls${i}`} type="source" position={Position.Left} style={{ top, left: -8 }} />
       ))}
       {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`s${i}`} id={`s${i}`} type="source" position={Position.Right} style={{ top }} />
+        <Handle key={`s${i}`} id={`s${i}`} type="source" position={Position.Right} style={{ top, right: -8 }} />
       ))}
       {HANDLE_SPOTS.map((top, i) => (
-        <Handle key={`rt${i}`} id={`rt${i}`} type="target" position={Position.Right} style={{ top }} />
+        <Handle key={`rt${i}`} id={`rt${i}`} type="target" position={Position.Right} style={{ top, right: -8 }} />
       ))}
       {HANDLE_SPOTS.map((left, i) => (
-        <Handle key={`tt${i}`} id={`tt${i}`} type="target" position={Position.Top} style={{ left }} />
+        <Handle key={`tt${i}`} id={`tt${i}`} type="target" position={Position.Top} style={{ left, top: -8 }} />
       ))}
       {HANDLE_SPOTS.map((left, i) => (
-        <Handle key={`st${i}`} id={`st${i}`} type="source" position={Position.Top} style={{ left }} />
+        <Handle key={`st${i}`} id={`st${i}`} type="source" position={Position.Top} style={{ left, top: -8 }} />
       ))}
       {HANDLE_SPOTS.map((left, i) => (
-        <Handle key={`tb${i}`} id={`tb${i}`} type="target" position={Position.Bottom} style={{ left }} />
+        <Handle key={`tb${i}`} id={`tb${i}`} type="target" position={Position.Bottom} style={{ left, bottom: -8 }} />
       ))}
       {HANDLE_SPOTS.map((left, i) => (
-        <Handle key={`sb${i}`} id={`sb${i}`} type="source" position={Position.Bottom} style={{ left }} />
+        <Handle key={`sb${i}`} id={`sb${i}`} type="source" position={Position.Bottom} style={{ left, bottom: -8 }} />
       ))}
     </>
   );
