@@ -16,7 +16,7 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { cn } from "@/lib/utils";
-import { modelImageUrl } from "@/lib/airsketch/config";
+import { modelImageUrl, TYPE_LABELS } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
 import { straightPipeRoute } from "@/lib/airsketch/pipe-routing";
 import type { DNode } from "@/lib/airsketch/types";
@@ -119,8 +119,11 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
             {n.model ?? (isCustomer ? (n.label || "To customer") : <span className="italic text-muted-foreground">model?</span>)}
           </div>
           <div className="text-center text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            {isCustomer ? "customer" : n.label ? `${n.label} · ` : ""}
-            {!isCustomer && n.type}
+            {isCustomer
+              ? "customer"
+              : n.label && n.label.trim().toLowerCase() === (TYPE_LABELS[n.type] ?? n.type).trim().toLowerCase()
+                ? n.label
+                : <>{n.label ? `${n.label} · ` : ""}{n.type}</>}
           </div>
         </div>
       </div>

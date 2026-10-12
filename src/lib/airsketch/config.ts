@@ -30,7 +30,7 @@ export const TYPE_LABELS: Record<NodeType, string> = {
   nitrogen: "Nitrogen generator",
   receiver: "Tank",
   drain: "Drain",
-  valve: "Valve",
+  valve: "Needle valve",
   customer: "Customer",
   other: "Other",
 };
