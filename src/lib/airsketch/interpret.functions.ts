@@ -31,8 +31,21 @@ const TOOLS = [
         from: ref,
         to: ref,
         pipe_size_in: { type: ["string", "null"], description: "Pipe size in inches as stated (e.g. '1', '1/2'), or null if not stated." },
+        dashed: { type: "boolean", description: "true only when the user asked for a dotted, dashed, planned or future line instead of a real pipe." },
       },
       required: ["from", "to", "pipe_size_in"],
+    },
+  },
+  {
+    name: "set_line_style",
+    description: "Make an existing line dotted (planned, future or signal line) or turn it back into a solid pipe.",
+    input_schema: {
+      type: "object",
+      properties: {
+        edge_id: { type: "string", description: "The line's id from the diagram context; use the most recent line when the user says 'that line' or 'it'." },
+        style: { type: "string", enum: ["dotted", "solid"] },
+      },
+      required: ["edge_id", "style"],
     },
   },
   {
@@ -82,7 +95,7 @@ export const interpret = createServerFn({ method: "POST" })
     const d = data.diagram;
     const context = {
       nodes: (d?.nodes ?? []).map((n) => ({ number: n.num, id: n.id, type: n.type, model: n.model, label: n.label || undefined, notes: n.notes || undefined })),
-      edges: (d?.edges ?? []).map((e) => ({ id: e.id, from: e.source, to: e.target, pipe_size_in: e.size })),
+      edges: (d?.edges ?? []).map((e) => ({ id: e.id, from: e.source, to: e.target, pipe_size_in: e.size, line_style: e.dashed ? "dotted" : "solid" })),
       most_recent_item: d?.lastRef ?? null,
     };
     const system = `${SYSTEM_PROMPT}\n\nKNOWN_MODELS:\n${KNOWN_MODELS.map((m) => `- ${m.model} (${m.type})`).join("\n")}`;

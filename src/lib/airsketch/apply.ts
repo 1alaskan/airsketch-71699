@@ -103,16 +103,18 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
           break;
         }
         const size = cleanSize(input.pipe_size_in);
+        const dotted = input.dashed === true || String(input.dashed).toLowerCase() === "true";
         const existing = d.edges.find((e) => e.source === a.id && e.target === b.id);
         if (existing) {
           if (size) existing.size = size;
+          if (dotted) existing.dashed = true;
           d.lastRef = existing.id;
         } else {
           const id = `e${d.seq++}`;
-          d.edges.push({ id, source: a.id, target: b.id, size });
+          d.edges.push({ id, source: a.id, target: b.id, size, ...(dotted ? { dashed: true } : {}) });
           d.lastRef = id;
         }
-        summary.push(`Connected ${nodeName(a)} to ${nodeName(b)}${size ? ` at ${size} in` : " (size unknown)"}.`);
+        summary.push(`Connected ${nodeName(a)} to ${nodeName(b)}${size ? ` at ${size} in` : " (size unknown)"}${dotted ? " as a dotted line" : ""}.`);
         break;
       }
       case "set_pipe_size": {

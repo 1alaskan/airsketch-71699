@@ -733,7 +733,7 @@ function Editor() {
         open={edgeDialog}
         onOpenChange={setEdgeDialog}
         nodes={[...diagram.nodes].sort((a, b) => (a.num ?? 0) - (b.num ?? 0)).map((n) => ({ id: n.id, num: n.num, type: TYPE_LABELS[n.type] ?? n.type }))}
-        onAdd={(source, target, size) => update((d) => { const id = `e${d.seq++}`; d.edges.push({ id, source, target, size }); d.lastRef = id; return d; })}
+        onAdd={(source, target, size, dashed) => update((d) => { const id = `e${d.seq++}`; d.edges.push({ id, source, target, size, ...(dashed ? { dashed: true } : {}) }); d.lastRef = id; return d; })}
       />
     </div>
   );
