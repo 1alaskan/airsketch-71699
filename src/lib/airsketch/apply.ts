@@ -31,9 +31,11 @@ function nitrogenType(n: { type: NodeType; model: string | null; label: string; 
   return isNitrogenEquipment(`${n.model ?? ""} ${n.label} ${n.notes}`) ? "nitrogen" : n.type;
 }
 
-/** Number every node 1..n in diagram order, so numbers stay gap-free. */
+/** Number every node 1..n in diagram order, so numbers stay gap-free.
+ *  Customers are always numbered last, so a customer is always the highest number. */
 function renumber(d: Diagram): Diagram {
-  d.nodes.forEach((n, i) => (n.num = i + 1));
+  const ordered = [...d.nodes.filter((n) => n.type !== "customer"), ...d.nodes.filter((n) => n.type === "customer")];
+  ordered.forEach((n, i) => (n.num = i + 1));
   return d;
 }
 
