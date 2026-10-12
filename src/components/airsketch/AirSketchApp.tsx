@@ -805,7 +805,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
     <div className="space-y-3" onKeyDown={finish}>
       <div className="space-y-1">
         <Label className="text-xs">Type</Label>
-        <Select value={node.type} onValueChange={(v) => onChange(v === "valve" && !node.label.trim() ? { type: v as NodeType, label: "Needle valve" } : { type: v as NodeType })}>
+        <Select value={node.type} onValueChange={(v) => onChange(v === "valve" && !node.label.trim() ? { type: v as NodeType, label: "Valve" } : { type: v as NodeType })}>
           <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
           <SelectContent>{NODE_TYPES.map((t) => <SelectItem key={t} value={t}>{TYPE_LABELS[t] ?? t}</SelectItem>)}</SelectContent>
         </Select>
