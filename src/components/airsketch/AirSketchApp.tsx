@@ -150,7 +150,7 @@ function Editor() {
     const { pos } = computeLayout(diagram);
     const nodes: Node[] = diagram.nodes.map((n, i) => ({
       id: n.id,
-      type: "equipment",
+      type: n.type === "junction" ? "junction" : "equipment",
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n, num: n.num ?? i + 1 },
       className: cn(addingFrom === n.id && "adding-from", sel?.kind === "edge" && diagram.edges.some((e) => e.id === sel.id && (e.source === n.id || e.target === n.id)) && "pipe-end-edit"),
@@ -576,7 +576,45 @@ function Editor() {
   // Remember which machine the drag started on: in loose mode, a drag that starts on an "in" dot
   // comes back flipped, so we flip it again — the pipe always flows from where you started.
   const dragFrom = useRef<{ nodeId: string; handleId: string | null } | null>(null);
+  // Set when a drag actually lands on a dot; otherwise the drop may be on a pipe.
+  const connectedRef = useRef(false);
+  /** Find the rendered pipe path nearest to a screen point (within 24px). */
+  const nearestPipeAt = (sx: number, sy: number, excludeEdgeId?: string) => {
+    let hit: { id: string; x: number; y: number } | null = null;
+    let best = 24;
+    for (const el of Array.from(document.querySelectorAll<SVGGElement>(".react-flow__edge"))) {
+      const id = el.getAttribute("data-id");
+      const path = el.querySelector<SVGPathElement>(".react-flow__edge-path");
+      if (!id || !path || id === excludeEdgeId || id.startsWith("__")) continue;
+      const matrix = path.getScreenCTM();
+      if (!matrix) continue;
+      const len = path.getTotalLength();
+      for (let i = 0; i <= 80; i++) {
+        const pt = path.getPointAtLength((len * i) / 80).matrixTransform(matrix);
+        const dist = Math.hypot(pt.x - sx, pt.y - sy);
+        if (dist < best) { best = dist; hit = { id, x: pt.x, y: pt.y }; }
+      }
+    }
+    return hit;
+  };
+  /** Splice a junction dot into pipe `edgeId` at flow position `fp`. Returns the junction id. */
+  const spliceJunction = (d: Diagram, edgeId: string, fp: { x: number; y: number }) => {
+    const e = d.edges.find((x) => x.id === edgeId);
+    if (!e) return null;
+    const jid = `n${d.seq++}`;
+    d.nodes.push({ id: jid, type: "junction", model: null, label: "", notes: "", locked: true, x: fp.x - 7, y: fp.y - 7 });
+    const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
+    const boxFor = (id: string) => {
+      const end = rf.getNode(id);
+      return end ? { ...end.position, w: end.measured?.width ?? end.width ?? 176, h: end.measured?.height ?? end.height ?? 168 } : jbox;
+    };
+    d.edges = d.edges.filter((x) => x.id !== e.id);
+    d.edges.push({ id: `e${d.seq++}`, source: e.source, target: jid, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: facingHandle(jbox, boxFor(e.source), false), orthogonal: true });
+    d.edges.push({ id: `e${d.seq++}`, source: jid, target: e.target, size: e.size, sourceHandle: facingHandle(jbox, boxFor(e.target), true), targetHandle: e.targetHandle ?? "t1", orthogonal: true });
+    return jid;
+  };
   const onConnect = (raw: Connection) => {
+    connectedRef.current = true;
     const from = dragFrom.current;
     dragFrom.current = null;
     const c: Connection =
@@ -606,6 +644,7 @@ function Editor() {
     toast("Pipe added — set its size in the editor.");
   };
   const onReconnect = (old: { id: string }, c: Connection) => {
+    connectedRef.current = true;
     dragFrom.current = null;
     if (old.id.startsWith("__") || !c.source || !c.target || c.source === c.target) return;
     update((d) => {
@@ -621,6 +660,72 @@ function Editor() {
         });
       return d;
     });
+  };
+  /** Screen point from a mouse/touch event ending a connection drag. */
+  const eventPoint = (event: MouseEvent | TouchEvent) => {
+    const t = "changedTouches" in event ? event.changedTouches[0] : null;
+    return t ? { x: t.clientX, y: t.clientY } : { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY };
+  };
+  // Dropping a new pipe's loose end onto another pipe joins them with a junction dot.
+  const onConnectEnd = (event: MouseEvent | TouchEvent) => {
+    const from = dragFrom.current;
+    const landed = connectedRef.current;
+    connectedRef.current = false;
+    dragFrom.current = null;
+    if (landed || !from) return;
+    const p = eventPoint(event);
+    const hit = nearestPipeAt(p.x, p.y);
+    if (!hit) return;
+    const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
+    let msg = "";
+    update((d) => {
+      const e = d.edges.find((x) => x.id === hit.id);
+      if (!e || e.source === from.nodeId || e.target === from.nodeId) return d;
+      const jid = spliceJunction(d, hit.id, fp);
+      if (!jid) return d;
+      const srcBox = (() => { const n = rf.getNode(from.nodeId); return n ? { ...n.position, w: n.measured?.width ?? n.width ?? 176, h: n.measured?.height ?? n.height ?? 168 } : { x: fp.x, y: fp.y, w: 14, h: 14 }; })();
+      const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
+      const newId = `e${d.seq++}`;
+      d.edges.push({ id: newId, source: from.nodeId, target: jid, size: null, sourceHandle: toSourceHandle(from.handleId ?? "s1"), targetHandle: facingHandle(jbox, srcBox, false), userHandles: true });
+      d.lastRef = newId;
+      msg = "Pipes joined.";
+      return d;
+    });
+    if (msg) toast.success(msg);
+  };
+  // Dropping a reconnected pipe end onto another pipe joins them with a junction dot.
+  const onReconnectEnd = (event: MouseEvent | TouchEvent, edge: { id: string }, handleType: "source" | "target") => {
+    const landed = connectedRef.current;
+    connectedRef.current = false;
+    dragFrom.current = null;
+    if (landed || edge.id.startsWith("__")) return;
+    const p = eventPoint(event);
+    const hit = nearestPipeAt(p.x, p.y, edge.id);
+    if (!hit) return;
+    const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
+    let msg = "";
+    update((d) => {
+      const e = d.edges.find((x) => x.id === edge.id);
+      const hitEdge = d.edges.find((x) => x.id === hit.id);
+      if (!e || !hitEdge) return d;
+      const jid = spliceJunction(d, hit.id, fp);
+      if (!jid) return d;
+      const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
+      const otherEnd = rf.getNode(handleType === "source" ? e.target : e.source);
+      const obox = otherEnd ? { ...otherEnd.position, w: otherEnd.measured?.width ?? otherEnd.width ?? 176, h: otherEnd.measured?.height ?? otherEnd.height ?? 168 } : jbox;
+      if (handleType === "source") {
+        e.source = jid;
+        e.sourceHandle = facingHandle(jbox, obox, true);
+      } else {
+        e.target = jid;
+        e.targetHandle = facingHandle(jbox, obox, false);
+      }
+      e.straight = undefined;
+      e.userHandles = true;
+      msg = "Pipes joined.";
+      return d;
+    });
+    if (msg) toast.success(msg);
   };
   const addNode = (type: NodeType = "other", label = "") => {
     const d = structuredClone(h.ref.current);
@@ -840,10 +945,12 @@ function Editor() {
             onNodesChange={onNodesChange}
             onNodeDragStart={() => setDragging(true)}
             onNodeDragStop={onDragStop}
-            onConnectStart={(_, p) => { dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
+            onConnectStart={(_, p) => { connectedRef.current = false; dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
             onConnect={onConnect}
+            onConnectEnd={onConnectEnd}
             onReconnect={onReconnect}
-            onReconnectEnd={() => { dragFrom.current = null; }}
+            onReconnectStart={() => { connectedRef.current = false; }}
+            onReconnectEnd={onReconnectEnd}
             edgesReconnectable={!eraseMode}
             elevateEdgesOnSelect
             reconnectRadius={8}

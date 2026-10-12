@@ -8,6 +8,8 @@ export type NodeType =
   | "nitrogen"
   | "valve"
   | "customer"
+  /** Tiny dot where one pipe joins another; not equipment, never numbered. */
+  | "junction"
   | "other";
 
 export interface DNode {

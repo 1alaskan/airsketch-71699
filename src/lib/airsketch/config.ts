@@ -32,6 +32,7 @@ export const TYPE_LABELS: Record<NodeType, string> = {
   drain: "Drain",
   valve: "Valve",
   customer: "Customer",
+  junction: "Junction",
   other: "Other",
 };
 

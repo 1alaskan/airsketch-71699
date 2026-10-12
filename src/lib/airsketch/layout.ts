@@ -9,6 +9,7 @@ const BASE: Record<NodeType, number> = {
   other: 2,
   valve: 2,
   nitrogen: 3,
+  junction: 3,
   receiver: 4,
   customer: 5,
 };
