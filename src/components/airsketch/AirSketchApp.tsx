@@ -461,7 +461,10 @@ function Editor() {
       Object.assign(n, { locked: true, x: node.position.x, y: node.position.y });
       // Dropping a node onto a pipe splits the pipe: the pipe is removed and
       // replaced by two pipes through the dropped node, keeping the size.
-      const e = hitId ? d.edges.find((x) => x.id === hitId) : undefined;
+      // Only a machine with no pipes yet can be spliced into a line; moving an
+      // already-connected machine must never cut other pipes.
+      const connected = d.edges.some((x) => x.source === node.id || x.target === node.id);
+      const e = hitId && !connected ? d.edges.find((x) => x.id === hitId) : undefined;
       if (e && e.source !== node.id && e.target !== node.id) {
         const box = { ...node.position, w: node.measured?.width ?? node.width ?? 176, h: node.measured?.height ?? node.height ?? 168 };
         const boxFor = (id: string) => {
