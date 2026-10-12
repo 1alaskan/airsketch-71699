@@ -222,7 +222,7 @@ function Editor() {
     });
   }, [built.nodes]);
   // manual edits
-  const update = (fn: (d: Diagram) => Diagram) => h.commit(fn(structuredClone(h.ref.current)));
+  const update = (fn: (d: Diagram) => Diagram) => h.commit(renumber(fn(structuredClone(h.ref.current))));
   const updateRef = useRef(update);
   updateRef.current = update;
   // Removes equipment or text boxes by id.
