@@ -323,12 +323,13 @@ function Editor() {
       // free end: move it onto the anchor line
       return horiz ? { ...e, y: anchor.y } : { ...e, x: anchor.x };
     };
-    // Move b toward a's line; if both docked and b can't reach it, move a toward b.
+    // Slide b onto a's line; if b can't reach it (both docked), try sliding a instead.
     let a: DLineEnd = { ...l.a, ...pa };
-    let b: DLineEnd = slide({ ...l.b, ...pb }, pa);
-    if (off(resolve(b), pa) > 4 && (!l.a.edge && !l.a.node || true)) {
+    const b: DLineEnd = slide({ ...l.b, ...pb }, pa);
+    const residual = off(resolve(b), pa);
+    if (residual > 4) {
       const a2 = slide({ ...l.a, ...pa }, resolve(b));
-      if (off(resolve(a2), resolve(b)) < off(resolve(b), pa)) { a = a2; } else { a = { ...l.a, ...pa }; }
+      if (off(resolve(a2), resolve(b)) < residual) a = a2;
     }
     changeLine(id, a, b);
   }, [h, rf, changeLine]);
