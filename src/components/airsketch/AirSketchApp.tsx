@@ -513,6 +513,36 @@ function Editor() {
     return () => window.removeEventListener("keydown", k);
   }, [h]);
 
+  // Ctrl/Cmd+C copies the selected component, Ctrl/Cmd+V pastes a duplicate
+  const clipboard = useRef<DNode | null>(null);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "c") {
+        if (sel?.kind !== "node") return;
+        const n = h.ref.current.nodes.find((x) => x.id === sel.id);
+        if (!n) return;
+        clipboard.current = structuredClone(n);
+        toast("Copied — Ctrl+V to paste");
+      } else if (key === "v") {
+        const src = clipboard.current;
+        if (!src) return;
+        e.preventDefault();
+        const d = structuredClone(h.ref.current);
+        const id = `n${d.seq++}`;
+        d.nodes.push({ ...structuredClone(src), id, locked: true, x: (src.x ?? 0) + 40, y: (src.y ?? 0) + 40 });
+        d.lastRef = id;
+        h.commit(d);
+        setSel({ kind: "node", id });
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [sel, h]);
+
   // Enter closes an open Equipment/Pipe panel even when nothing was edited —
   // unless a field, button, dropdown or dialog is the thing that owns the keypress.
   useEffect(() => {
