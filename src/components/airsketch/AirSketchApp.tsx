@@ -733,7 +733,7 @@ function Editor() {
         open={edgeDialog}
         onOpenChange={setEdgeDialog}
         nodes={[...diagram.nodes].sort((a, b) => (a.num ?? 0) - (b.num ?? 0)).map((n) => ({ id: n.id, num: n.num, type: TYPE_LABELS[n.type] ?? n.type }))}
-        onAdd={(source, target, size) => update((d) => { const id = `e${d.seq++}`; d.edges.push({ id, source, target, size }); d.lastRef = id; return d; })}
+        onAdd={(source, target, size, dashed) => update((d) => { const id = `e${d.seq++}`; d.edges.push({ id, source, target, size, ...(dashed ? { dashed: true } : {}) }); d.lastRef = id; return d; })}
       />
     </div>
   );
@@ -870,11 +870,12 @@ function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, o
 }
 
 function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
-  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; num: number | undefined; type: string }[]; onAdd: (s: string, t: string, size: string | null) => void;
+  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; num: number | undefined; type: string }[]; onAdd: (s: string, t: string, size: string | null, dashed: boolean) => void;
 }) {
   const [s, setS] = useState("");
   const [t, setT] = useState("");
   const [size, setSize] = useState("");
+  const [dashed, setDashed] = useState(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
@@ -900,9 +901,21 @@ function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
             <Label className="text-xs">Pipe size (inches, optional)</Label>
             <Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. 1" className="font-mono" />
           </div>
+          <div className="space-y-1">
+            <Label className="text-xs">Line style</Label>
+            <div className="flex gap-1">
+              <button type="button" aria-pressed={!dashed} onClick={() => setDashed(false)} className={cn("flex-1 rounded border px-2 py-1.5 text-xs hover:bg-accent", !dashed && "border-primary bg-accent")}>
+                Solid pipe
+              </button>
+              <button type="button" aria-pressed={dashed} onClick={() => setDashed(true)} className={cn("flex flex-1 items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs hover:bg-accent", dashed && "border-primary bg-accent")}>
+                <svg viewBox="0 0 24 8" className="h-2 w-6" aria-hidden="true"><line x1="1" y1="4" x2="23" y2="4" stroke="currentColor" strokeWidth="2" strokeDasharray="4 3" /></svg>
+                Dotted line
+              </button>
+            </div>
+          </div>
         </div>
         <DialogFooter>
-          <Button disabled={!s || !t || s === t} onClick={() => { onAdd(s, t, size.trim() || null); onOpenChange(false); setS(""); setT(""); setSize(""); }}>Add pipe</Button>
+          <Button disabled={!s || !t || s === t} onClick={() => { onAdd(s, t, size.trim() || null, dashed); onOpenChange(false); setS(""); setT(""); setSize(""); setDashed(false); }}>{dashed ? "Add dotted line" : "Add pipe"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -103,16 +103,18 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
           break;
         }
         const size = cleanSize(input.pipe_size_in);
+        const dotted = input.dashed === true || String(input.dashed).toLowerCase() === "true";
         const existing = d.edges.find((e) => e.source === a.id && e.target === b.id);
         if (existing) {
           if (size) existing.size = size;
+          if (dotted) existing.dashed = true;
           d.lastRef = existing.id;
         } else {
           const id = `e${d.seq++}`;
-          d.edges.push({ id, source: a.id, target: b.id, size });
+          d.edges.push({ id, source: a.id, target: b.id, size, ...(dotted ? { dashed: true } : {}) });
           d.lastRef = id;
         }
-        summary.push(`Connected ${nodeName(a)} to ${nodeName(b)}${size ? ` at ${size} in` : " (size unknown)"}.`);
+        summary.push(`Connected ${nodeName(a)} to ${nodeName(b)}${size ? ` at ${size} in` : " (size unknown)"}${dotted ? " as a dotted line" : ""}.`);
         break;
       }
       case "set_pipe_size": {
@@ -126,6 +128,20 @@ export function applyToolCalls(start: Diagram, calls: ToolCall[]): { diagram: Di
         const a = d.nodes.find((n) => n.id === e.source);
         const b = d.nodes.find((n) => n.id === e.target);
         summary.push(`Set ${a ? nodeName(a) : "?"} → ${b ? nodeName(b) : "?"} to ${formatSize(e.size)}.`);
+        break;
+      }
+      case "set_line_style": {
+        const e = resolveEdge(d, input.edge_id);
+        if (!e) {
+          summary.push("Couldn't find that line.");
+          break;
+        }
+        const dotted = String(input.style ?? "").toLowerCase() !== "solid";
+        e.dashed = dotted ? true : undefined;
+        d.lastRef = e.id;
+        const a = d.nodes.find((n) => n.id === e.source);
+        const b = d.nodes.find((n) => n.id === e.target);
+        summary.push(`${a ? nodeName(a) : "?"} → ${b ? nodeName(b) : "?"} is now ${dotted ? "a dotted line" : "a solid pipe"}.`);
         break;
       }
       case "update_node": {
