@@ -45,8 +45,10 @@ function snapEnd(p: Pt, zoom: number, toFlow: (s: Pt) => Pt): DLineEnd {
 
 type Drag = { id: string; part: "a" | "b" | "body"; start: Pt; a: DLineEnd; b: DLineEnd };
 
-export function DottedLines({ lines, selectedId, version, onSelect, onChange, onDelete }: {
+export function DottedLines({ lines, nitrogenEdges, selectedId, version, onSelect, onChange, onDelete }: {
   lines: DLine[];
+  /** Ids of pipes carrying nitrogen, so a line grounded on one is drawn green too. */
+  nitrogenEdges: Set<string>;
   selectedId: string | null;
   version: unknown;
   onSelect: (id: string | null) => void;
@@ -138,6 +140,9 @@ export function DottedLines({ lines, selectedId, version, onSelect, onChange, on
           const a = live ? live.a : pos[l.id]?.a ?? l.a;
           const b = live ? live.b : pos[l.id]?.b ?? l.b;
           const sel = selectedId === l.id;
+          // An end resting on a nitrogen pipe makes the whole line green.
+          const green = (!!l.a.edge && nitrogenEdges.has(l.a.edge)) || (!!l.b.edge && nitrogenEdges.has(l.b.edge));
+          const ink = green ? "var(--pipe-nitrogen)" : "var(--pipe)";
           const end = (p: Pt, part: "a" | "b", grounded: boolean) => (
             <circle
               key={part}
@@ -145,8 +150,8 @@ export function DottedLines({ lines, selectedId, version, onSelect, onChange, on
               cx={p.x}
               cy={p.y}
               r={r}
-              fill={grounded ? "var(--pipe)" : "var(--card)"}
-              stroke={sel ? "var(--primary)" : "var(--pipe)"}
+              fill={grounded ? ink : "var(--card)"}
+              stroke={sel ? "var(--primary)" : ink}
               strokeWidth={2}
               style={{ pointerEvents: "all", cursor: "grab" }}
               onPointerDown={(e) => begin(l, part, e)}
@@ -155,7 +160,7 @@ export function DottedLines({ lines, selectedId, version, onSelect, onChange, on
           return (
             <g key={l.id} data-line-id={l.id}>
               <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={14} style={{ pointerEvents: "stroke", cursor: "move" }} onPointerDown={(e) => begin(l, "body", e)} />
-              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={sel ? "var(--primary)" : "var(--pipe)"} strokeWidth={2.5} strokeDasharray="6 5" strokeLinecap="round" />
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={sel ? "var(--primary)" : ink} strokeWidth={2.5} strokeDasharray="6 5" strokeLinecap="round" />
               {end(a, "a", !live && !!l.a.edge)}
               {end(b, "b", !live && !!l.b.edge)}
             </g>
