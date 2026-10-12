@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2,
+  BoxSelect, Download, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,6 +105,7 @@ function Editor() {
   const { diagram } = h;
   const rf = useReactFlow();
   const [eraseMode, setEraseMode] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
   const [lineSel, setLineSel] = useState<string | null>(null);
   const eraseSel = useRef<string[]>([]);
   const interpretFn = useServerFn(interpret);
