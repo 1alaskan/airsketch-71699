@@ -748,10 +748,10 @@ function Editor() {
               <Minus className="[stroke-dasharray:3_3]" /> Dotted line
             </Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={addText}><Type /> Text</Button>
-            <Button size="sm" variant={selectMode ? "default" : "secondary"} className="shadow-sm" onClick={() => { setSelectMode((v) => !v); setEraseMode(false); }} aria-pressed={selectMode}>
+            <Button size="sm" variant={selectMode ? "default" : "secondary"} className="shadow-sm" onClick={() => { const off = selectMode; setSelectMode(!off); setEraseMode(false); if (off) rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false }))); }} aria-pressed={selectMode}>
               <BoxSelect /> {selectMode ? "Done selecting" : "Select area"}
             </Button>
-            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => { setEraseMode((v) => !v); setSelectMode(false); }} aria-pressed={eraseMode}>
+            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => { setEraseMode((v) => !v); setSelectMode(false); rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false }))); }} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
             </Button>
           </div>
