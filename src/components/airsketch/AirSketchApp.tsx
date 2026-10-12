@@ -242,7 +242,7 @@ function Editor() {
     }
     const id = `ln${d.seq++}`;
     const x = d.nodes.length ? maxX + COL_W : 0;
-    const y = d.nodes.length ? maxY + 84 : 0;
+    const y = d.nodes.length ? maxY + 230 : 0;
     d.lines = [...(d.lines ?? []), { id, a: { x, y }, b: { x: x + 160, y } }];
     h.commit(d);
     setSel(null);
