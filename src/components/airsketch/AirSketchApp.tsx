@@ -711,23 +711,35 @@ function Editor() {
         const ids = new Set(rf.getNodes().filter((n) => n.selected && !n.id.startsWith("__")).map((n) => n.id));
         if (sel?.kind === "node") ids.add(sel.id);
         const nodes = h.ref.current.nodes.filter((x) => ids.has(x.id));
-        if (!nodes.length) return;
+        // pipes: ones highlighted via Select area, the panel-selected pipe, and
+        // every pipe whose two components are both being copied
+        const edgeIds = new Set(rf.getEdges().filter((e2) => e2.selected).map((e2) => e2.id));
+        if (sel?.kind === "edge") edgeIds.add(sel.id);
+        const edges = h.ref.current.edges.filter((e2) => edgeIds.has(e2.id) || (ids.has(e2.source) && ids.has(e2.target)));
+        if (!nodes.length && !edges.length) return;
         e.preventDefault();
-        clipboard.current = structuredClone(nodes);
+        clipboard.current = structuredClone({ nodes, edges });
+        const what = [
+          nodes.length ? `${nodes.length} component${nodes.length > 1 ? "s" : ""}` : "",
+          edges.length ? `${edges.length} pipe${edges.length > 1 ? "s" : ""}` : "",
+        ].filter(Boolean).join(" and ");
         if (key === "x") {
           // cut: remove them (and their pipes) as one undo step
           const d = structuredClone(h.ref.current);
           let out = d;
           for (const n of nodes) out = removeNode(out, n.id);
+          const gone = new Set(out.edges.map((e2) => e2.id));
+          out.edges = out.edges.filter((e2) => !edgeIds.has(e2.id) || !gone.has(e2.id));
           h.commit(out);
           setSel(null);
           rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false })));
-          toast(`Cut ${nodes.length} component${nodes.length > 1 ? "s" : ""} — Ctrl+V to paste`);
+          rf.setEdges(rf.getEdges().map((e2) => ({ ...e2, selected: false })));
+          toast(`Cut ${what} — Ctrl+V to paste`);
         } else {
-          toast(`Copied ${nodes.length} component${nodes.length > 1 ? "s" : ""} — Ctrl+V to paste`);
+          toast(`Copied ${what} — Ctrl+V to paste`);
         }
       } else if (key === "v") {
-        const srcs = clipboard.current;
+        const { nodes: srcs, edges: srcEdges } = clipboard.current;
         if (!srcs.length) return;
         e.preventDefault();
         const d = structuredClone(h.ref.current);
@@ -743,13 +755,22 @@ function Editor() {
         };
         const minX = Math.min(...bases.map((b) => b.x));
         const minY = Math.min(...bases.map((b) => b.y));
+        const idMap = new Map<string, string>();
         const newIds: string[] = [];
         srcs.forEach((src, i) => {
           const id = `n${d.seq++}`;
           const base = bases[i]!;
           d.nodes.push({ ...structuredClone(src), id, locked: true, x: anchor.x + (base.x - minX), y: anchor.y + (base.y - minY) });
+          idMap.set(src.id, id);
           newIds.push(id);
         });
+        // recreate the copied pipes between the pasted components
+        for (const e2 of srcEdges) {
+          const source = idMap.get(e2.source);
+          const target = idMap.get(e2.target);
+          if (!source || !target) continue;
+          d.edges.push({ ...structuredClone(e2), id: `e${d.seq++}`, source, target });
+        }
         pasteAt.current = null;
         d.lastRef = newIds[newIds.length - 1]!;
         h.commit(d);
