@@ -521,7 +521,11 @@ function Editor() {
           }
         }
       }
-      if (hitDist > 40) hitId = null; // not actually touching a pipe
+      // Only split when the pipe actually runs under the dropped box
+      // (distance 0 = the path is inside the card's rectangle); a couple of
+      // pixels of slack covers the card border. Dropping near a pipe must
+      // never cut it.
+      if (hitDist > 4) hitId = null;
     }
     let splitMsg = "";
     update((d) => {
