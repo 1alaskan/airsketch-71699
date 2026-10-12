@@ -591,7 +591,6 @@ function Editor() {
 
           <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Node</Button>
-            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode("customer", "To customer")}><Plus /> Customer</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
             <Button size="sm" variant={dottedMode ? "default" : "secondary"} className="shadow-sm" onClick={() => setDottedMode((v) => !v)} aria-pressed={dottedMode} title="New connections are drawn as dotted lines">
               <Minus className="[stroke-dasharray:3_3]" /> {dottedMode ? "Dotted: on" : "Dotted line"}
