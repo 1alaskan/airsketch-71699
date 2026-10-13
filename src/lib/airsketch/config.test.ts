@@ -26,3 +26,17 @@ describe("equipment photo priority", () => {
     expect(modelImageUrl("", "desiccant dryer", "dryer")).toBe("/equipment/desiccant.png");
   });
 });
+describe("tank capacity", () => {
+  it("pulls a gallon reference out of a tank's name", () => {
+    expect(tankCapacity("70 Gallon Tank")).toBe("70 Gallon");
+    expect(tankCapacity("500 gal receiver")).toBe("500 Gallon");
+    expect(tankCapacity("200-litre tank")).toBe("200 Litre");
+    expect(tankCapacity("Booster")).toBeNull();
+  });
+
+  it("leaves the name without the capacity", () => {
+    expect(withoutCapacity("70 Gallon Tank")).toBe("Tank");
+    expect(withoutCapacity("70 Gallon Wet tank")).toBe("Wet tank");
+    expect(withoutCapacity("Booster")).toBe("Booster");
+  });
+});
