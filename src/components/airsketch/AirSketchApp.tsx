@@ -1055,6 +1055,9 @@ function Editor() {
               if (!ids.length) return;
               update((d) => ids.reduce((acc, id) => removeAny(acc, id), d));
               setSel(null);
+              // One erase does the job: leave erase mode so the Done erasing button goes away.
+              setEraseMode(false);
+              rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false })));
               toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
             }}
             deleteKeyCode={["Backspace", "Delete"]}
