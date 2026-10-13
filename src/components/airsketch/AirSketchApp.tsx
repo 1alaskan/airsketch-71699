@@ -1013,16 +1013,21 @@ function Editor() {
             multiSelectionKeyCode={["Meta", "Control"]}
             onSelectionChange={({ nodes }) => { eraseSel.current = nodes.map((n) => n.id).filter((id) => !id.startsWith("__")); }}
             onSelectionEnd={() => {
-              if (!eraseMode) return;
               const ids = eraseSel.current;
-              eraseSel.current = [];
-              if (!ids.length) return;
-              update((d) => ids.reduce((acc, id) => removeAny(acc, id), d));
-              setSel(null);
-              // One erase does the job: leave erase mode so the Done erasing button goes away.
-              setEraseMode(false);
-              rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false })));
-              toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
+              if (eraseMode) {
+                eraseSel.current = [];
+                if (!ids.length) return;
+                update((d) => ids.reduce((acc, id) => removeAny(acc, id), d));
+                setSel(null);
+                // One erase does the job: leave erase mode so the Done erasing button goes away.
+                setEraseMode(false);
+                rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false })));
+                toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
+                return;
+              }
+              // One box does the job: flip the button back to "Select area", but keep the
+              // items highlighted so any one of them can still drag the whole group.
+              if (selectMode && ids.length) setSelectMode(false);
             }}
             deleteKeyCode={["Backspace", "Delete"]}
             onNodesDelete={(deleted) => {
