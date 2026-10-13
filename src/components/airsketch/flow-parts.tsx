@@ -95,6 +95,10 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
   const missing = !n.model && !isCustomer;
   const s = useCardScale();
   const hasNotes = !!n.notes?.trim();
+  // A tank's model is always "Tank", the same word the type line already shows,
+  // so repeating it under the type adds nothing.
+  const typeLabel = TYPE_LABELS[n.type] ?? n.type;
+  const showModel = !!n.model && n.model.trim().toLowerCase() !== typeLabel.trim().toLowerCase();
   return (
     <div
       className={cn(
@@ -129,7 +133,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
               ? n.label && n.label.trim().toLowerCase() !== TYPE_LABELS.customer.trim().toLowerCase()
                 ? n.label
                 : null
-              : n.model ?? <span className="italic">model?</span>}
+              : n.model ? (showModel ? n.model : null) : <span className="italic">model?</span>}
           </div>
           {hasNotes && (
             <div className="w-full line-clamp-2 text-center text-xs leading-snug text-muted-foreground">
