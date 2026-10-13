@@ -56,10 +56,10 @@ const CAPACITY = /(\d+(?:[.,]\d+)?)\s*[-]?\s*(gallons?|gal\.?|liters?|litres?|l)
 /** The capacity phrase pulled out of a name, ready for the card's model line. */
 export function tankCapacity(text: string): string | null {
   const m = text.match(CAPACITY);
-  if (!m) return null;
-  const unit = m[2].toLowerCase().replace(".", "");
+  const unit = m?.[2]?.toLowerCase().replace(".", "") ?? "";
+  if (!m || !unit) return null;
   const word = unit.startsWith("gallon") ? (unit === "gallons" ? "Gallons" : "Gallon") : unit === "gal" ? "Gallon" : unit.startsWith("liter") ? "Liter" : unit.startsWith("litre") ? "Litre" : "L";
-  return `${m[1]} ${word}`;
+  return `${m[1] ?? ""} ${word}`.trim();
 }
 
 /** A name with its capacity taken out, e.g. "70 Gallon Tank" -> "Tank". */
