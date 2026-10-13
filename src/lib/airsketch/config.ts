@@ -9,8 +9,10 @@ export interface KnownModel {
 }
 
 export const KNOWN_MODELS: KnownModel[] = [
+  { model: "GA20FF", type: "compressor" },
   { model: "GX-5", type: "compressor" },
   { model: "G11", type: "compressor" },
+  { model: "UD 50+", type: "dryer" },
   { model: "FX31N", type: "dryer" },
   { model: "DD50+", type: "filter" },
   { model: "QDT", type: "filter" },
@@ -185,7 +187,7 @@ const SYSTEM_RULES = [
   "Any tank's model is just 'Tank' — never 'Receiver Tank'. When you add or rename a tank (wet tank, dry tank, receiver), set its model to exactly 'Tank'.",
   "Never invent model numbers, specs, or pipe sizes.",
   "If something is unclear, call note_unknown.",
-  "Speech transcripts contain errors; correct obvious mishearings and snap model names to the known list (e.g. 'GX five' becomes GX-5, 'G eleven' becomes G11, 'F X thirty one N' becomes FX31N, 'D D fifty plus' becomes DD50+, 'W S D twenty five' becomes WSD-25).",
+  "Speech transcripts contain errors; correct obvious mishearings and snap model names to the known list (e.g. 'G A twenty F F' becomes GA20FF, 'U D fifty plus' becomes UD 50+, 'GX five' becomes GX-5, 'G eleven' becomes G11, 'F X thirty one N' becomes FX31N, 'D D fifty plus' becomes DD50+, 'W S D twenty five' becomes WSD-25).",
   "Interpret 'one inch' as 1 inch and 'half inch' as 1/2 inch.",
   "If the user says 'add another' of something, create a new node of that model.",
 "If the user says 'it' or 'that line', refer to the most recently added or edited item.",
