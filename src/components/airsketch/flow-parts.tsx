@@ -16,7 +16,7 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { cn } from "@/lib/utils";
-import { modelImageUrl, TYPE_LABELS } from "@/lib/airsketch/config";
+import { isTankText, modelImageUrl, tankCapacity, TYPE_LABELS, withoutCapacity } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
 import { pathHitsBoxes, straightPipeRoute } from "@/lib/airsketch/pipe-routing";
 import type { DNode } from "@/lib/airsketch/types";
@@ -99,9 +99,13 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
   // so repeating it under the type adds nothing.
   const typeLabel = TYPE_LABELS[n.type] ?? n.type;
   const showModel = !!n.model && n.model.trim().toLowerCase() !== typeLabel.trim().toLowerCase();
-  // "70 Gallon Tank" already names its type, so the card shows it as written
-  // instead of padding it out to "70 Gallon Tank · Tank" and truncating.
-  const labelNamesType = !!n.label && n.label.trim().toLowerCase().endsWith(typeLabel.trim().toLowerCase());
+  // A size spoken with a tank ("70 Gallon Tank") belongs in the model area, so
+  // the card prints "Tank" on top and "70 Gallon" underneath.
+  const capacity = n.type === "receiver" || isTankText(`${n.label} ${n.notes}`) ? tankCapacity(n.label) : null;
+  const cardLabel = capacity ? withoutCapacity(n.label) : n.label;
+  // "Wet tank" already names its type, so the card shows it as written instead
+  // of padding it out to "Wet tank · Tank" and truncating.
+  const labelNamesType = !!cardLabel && cardLabel.trim().toLowerCase().endsWith(typeLabel.trim().toLowerCase());
   return (
     <div
       className={cn(
@@ -127,18 +131,18 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
           <div className="w-full truncate text-center text-lg font-semibold">
             {isCustomer
               ? TYPE_LABELS.customer
-              : !n.label
+              : !cardLabel
                 ? typeLabel
                 : labelNamesType
-                  ? n.label
-                  : <>{n.label} · {typeLabel}</>}
+                  ? cardLabel
+                  : <>{cardLabel} · {typeLabel}</>}
           </div>
           <div className="w-full truncate text-center font-mono text-sm font-medium tracking-wider text-muted-foreground">
             {isCustomer
               ? n.label && n.label.trim().toLowerCase() !== TYPE_LABELS.customer.trim().toLowerCase()
                 ? n.label
                 : null
-              : n.model ? (showModel ? n.model : null) : <span className="italic">model?</span>}
+              : capacity ?? (n.model ? (showModel ? n.model : null) : <span className="italic">model?</span>)}
           </div>
           {hasNotes && (
             <div className="w-full line-clamp-2 text-center text-xs leading-snug text-muted-foreground">

@@ -50,6 +50,23 @@ export function isTankText(text: string): boolean {
   return !TANK_MOUNTED.test(text) && /\btank\b|\breceiv/i.test(text);
 }
 
+/** A capacity written into a tank's name, e.g. "70 Gallon Tank" or "500 gal receiver". */
+const CAPACITY = /(\d+(?:[.,]\d+)?)\s*[-]?\s*(gallons?|gal\.?|liters?|litres?|l)\b/i;
+
+/** The capacity phrase pulled out of a name, ready for the card's model line. */
+export function tankCapacity(text: string): string | null {
+  const m = text.match(CAPACITY);
+  if (!m) return null;
+  const unit = m[2].toLowerCase().replace(".", "");
+  const word = unit.startsWith("gallon") ? (unit === "gallons" ? "Gallons" : "Gallon") : unit === "gal" ? "Gallon" : unit.startsWith("liter") ? "Liter" : unit.startsWith("litre") ? "Litre" : "L";
+  return `${m[1]} ${word}`;
+}
+
+/** A name with its capacity taken out, e.g. "70 Gallon Tank" -> "Tank". */
+export function withoutCapacity(text: string): string {
+  return text.replace(CAPACITY, " ").replace(/\s+/g, " ").trim();
+}
+
 /** Image file under /public/equipment for a model, e.g. "DD50+" -> "DD50plus.png". */
 export function modelImageFile(model: string): string {
   return model.replace(/\+/g, "plus").replace(/[^A-Za-z0-9\-_ ]/g, "") + ".png";
@@ -185,6 +202,7 @@ const SYSTEM_RULES = [
   "A customer endpoint ('to customer', 'the customer', 'plant air') is equipment type 'customer' with label 'To customer' and model null. There is no automatic plant node — only add one when the user asks for it.",
   "The next tank after a wet tank is a dry tank: when a wet tank exists, label the downstream receiver tank 'Dry tank'.",
   "Any tank's model is just 'Tank' — never 'Receiver Tank'. When you add or rename a tank (wet tank, dry tank, receiver), set its model to exactly 'Tank'.",
+  "A tank's size stays in its label, not its model: 'a 70 gallon tank' becomes label '70 Gallon Tank' with model 'Tank'; the card prints the size under the type.",
   "Never invent model numbers, specs, or pipe sizes.",
   "If something is unclear, call note_unknown.",
   "Speech transcripts contain errors; correct obvious mishearings and snap model names to the known list (e.g. 'G A twenty F F' becomes GA20FF, 'U D fifty plus' becomes UD 50+, 'GX five' becomes GX-5, 'G eleven' becomes G11, 'F X thirty one N' becomes FX31N, 'D D fifty plus' becomes DD50+, 'W S D twenty five' becomes WSD-25).",

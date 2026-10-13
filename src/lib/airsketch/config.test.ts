@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelImageUrl } from "./config";
+import { modelImageUrl, tankCapacity, withoutCapacity } from "./config";
 
 describe("equipment photo priority", () => {
   it("keeps receiver photos when notes mention tank-mounted equipment", () => {
