@@ -76,13 +76,13 @@ function useCardScale() {
   return Math.min(w / BASE_W, h / BASE_H);
 }
 
-function EquipmentImage({ node }: { node: DNode }) {
+function EquipmentImage({ node, size = "h-28 w-28" }: { node: DNode; size?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes}`, node.type) || null;
   if (src && failed !== src) {
-    return <img src={src} alt="" className="h-28 w-28 object-contain" onError={() => setFailed(src)} draggable={false} />;
+    return <img src={src} alt="" className={cn(size, "object-contain")} onError={() => setFailed(src)} draggable={false} />;
   }
-  return <EquipmentIcon type={node.type} className="h-28 w-28 text-steel" />;
+  return <EquipmentIcon type={node.type} className={cn(size, "text-steel")} />;
 }
 
 export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>) {
@@ -94,6 +94,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
   const isCustomer = n.type === "customer";
   const missing = !n.model && !isCustomer;
   const s = useCardScale();
+  const hasNotes = !!n.notes?.trim();
   return (
     <div
       className={cn(
@@ -114,7 +115,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
           picture, model and label text grow proportionally when resized. */}
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
         <div className="flex flex-col items-center gap-1" style={{ width: BASE_W - 16, transform: `scale(${s})` }}>
-          {isCustomer ? <PlantIcon className="h-28 w-28 text-steel" /> : <EquipmentImage node={n} />}
+          {isCustomer ? <PlantIcon className={cn(hasNotes ? "h-20 w-28" : "h-28 w-28", "text-steel")} /> : <EquipmentImage node={n} size={hasNotes ? "h-20 w-28" : "h-28 w-28"} />}
           {/* Type leads the card in black; the model sits under it in small grey. */}
           <div className="w-full truncate text-center text-lg font-semibold">
             {isCustomer
@@ -130,6 +131,11 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
                 : null
               : n.model ?? <span className="italic">model?</span>}
           </div>
+          {hasNotes && (
+            <div className="w-full line-clamp-2 text-center text-xs leading-snug text-muted-foreground">
+              {n.notes}
+            </div>
+          )}
         </div>
       </div>
       {n.locked && <div className="absolute right-1 top-1 z-10 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
