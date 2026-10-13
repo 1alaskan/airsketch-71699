@@ -130,6 +130,11 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
                 : null
               : n.model ?? <span className="italic">model?</span>}
           </div>
+          {n.notes?.trim() && (
+            <div className="w-full line-clamp-3 text-center text-xs leading-snug text-muted-foreground">
+              {n.notes}
+            </div>
+          )}
         </div>
       </div>
       {n.locked && <div className="absolute right-1 top-1 z-10 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
