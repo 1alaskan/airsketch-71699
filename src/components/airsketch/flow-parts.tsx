@@ -99,6 +99,9 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
   // so repeating it under the type adds nothing.
   const typeLabel = TYPE_LABELS[n.type] ?? n.type;
   const showModel = !!n.model && n.model.trim().toLowerCase() !== typeLabel.trim().toLowerCase();
+  // "70 Gallon Tank" already names its type, so the card shows it as written
+  // instead of padding it out to "70 Gallon Tank · Tank" and truncating.
+  const labelNamesType = !!n.label && n.label.trim().toLowerCase().endsWith(typeLabel.trim().toLowerCase());
   return (
     <div
       className={cn(
@@ -124,9 +127,11 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
           <div className="w-full truncate text-center text-lg font-semibold">
             {isCustomer
               ? TYPE_LABELS.customer
-              : n.label && n.label.trim().toLowerCase() === (TYPE_LABELS[n.type] ?? n.type).trim().toLowerCase()
-                ? n.label
-                : <>{n.label ? `${n.label} · ` : ""}{TYPE_LABELS[n.type] ?? n.type}</>}
+              : !n.label
+                ? typeLabel
+                : labelNamesType
+                  ? n.label
+                  : <>{n.label} · {typeLabel}</>}
           </div>
           <div className="w-full truncate text-center font-mono text-sm font-medium tracking-wider text-muted-foreground">
             {isCustomer
