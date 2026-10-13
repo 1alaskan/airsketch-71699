@@ -474,44 +474,8 @@ function Editor() {
     }));
   }, [h, interpretFn]);
 
-  // Guided setup: ask for one component at a time and pipe each to the last.
-  const guidedRef = useRef<{ on: boolean; last: number | null }>({ on: false, last: null });
-  const [guided, setGuided] = useState<{ on: boolean; last: number | null }>({ on: false, last: null });
-  const speechRef = useRef<ReturnType<typeof useSpeech> | null>(null);
-  const maxNum = () => Math.max(0, ...h.ref.current.nodes.map((n) => n.num ?? 0));
-  const setG = (g: { on: boolean; last: number | null }) => { guidedRef.current = g; setGuided(g); };
-  const askNext = (last: number | null) =>
-    speechRef.current?.sayThenListen(last == null ? "What is the first component?" : `What connects after component ${last}?`);
-  const finishGuided = () => {
-    setG({ on: false, last: null });
-    speechRef.current?.stop();
-    speechRef.current?.say("System complete.");
-  };
-  const onUtterance = (utter: string) => {
-    const g = guidedRef.current;
-    if (!g.on) { runCommand(utter); return; }
-    if (/^\s*(done|finished|that'?s (all|it)|stop|end|complete)\b/i.test(utter)) { finishGuided(); return; }
-    if (/^\s*skip\b/i.test(utter)) { askNext(g.last); return; }
-    const before = maxNum();
-    const cmd = g.last == null
-      ? `Add this as a standalone component (do not connect it to anything): ${utter}`
-      : `Add this new component and connect a pipe from component ${g.last} to it (use any pipe size I mention, otherwise 1"). Do not change other pipes: ${utter}`;
-    runCommand(cmd).then(() => {
-      if (!guidedRef.current.on) return;
-      const after = maxNum();
-      const last = after > before ? after : g.last;
-      if (after <= before) speechRef.current?.say("Sorry, I didn't catch that.");
-      setG({ on: true, last });
-      setTimeout(() => askNext(last), after <= before ? 1500 : 0);
-    });
-  };
+  const onUtterance = (utter: string) => runCommand(utter);
   const speech = useSpeech(onUtterance);
-  speechRef.current = speech;
-  const startGuided = () => {
-    const last = maxNum() || null;
-    setG({ on: true, last });
-    askNext(last);
-  };
 
   const send = () => {
     const t = text.trim();
@@ -1175,7 +1139,7 @@ function Editor() {
                 size="icon"
                 variant={speech.listening || speech.intro ? "destructive" : "default"}
                 className={cn("h-12 w-12 shrink-0 rounded-full", speech.listening && "animate-listening")}
-                onClick={() => { if (guided.on) finishGuided(); else speech.toggle(); }}
+                onClick={() => speech.toggle()}
                 disabled={!speech.supported}
                 aria-label={speech.listening || speech.intro ? "Stop listening" : "Start listening"}
               >
@@ -1194,19 +1158,6 @@ function Editor() {
                 {busy > 0 && <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" /> Updating diagram…</span>}
               </div>
             </div>
-            {speech.supported && (guided.on ? (
-              <div className="flex items-center gap-2 rounded border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
-                <span className="min-w-0 flex-1 font-medium">
-                  Guided setup — {guided.last == null ? "first component" : `what connects after #${guided.last}?`}
-                </span>
-                <Button size="sm" variant="outline" className="h-7" onClick={() => askNext(guided.last)}>Skip</Button>
-                <Button size="sm" className="h-7" onClick={finishGuided}>Finish</Button>
-              </div>
-            ) : (
-              <Button variant="outline" size="sm" className="w-full" onClick={startGuided} disabled={speech.listening || speech.intro}>
-                <Mic /> Guided setup (one component at a time)
-              </Button>
-            ))}
             <div className={cn("min-h-12 rounded border bg-muted px-3 py-2 font-mono text-sm", !speech.interim && "text-muted-foreground")}>
               {speech.interim || "Live transcript appears here"}
             </div>
