@@ -260,19 +260,21 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
 }
 
 /** Invisible marker where one pipe joins another. It holds the connection dots so
- *  the two pipes meet at exactly that spot, but draws nothing — the join itself is
- *  the only mark on the drawing. */
+ *  the pipes meet at exactly that spot, but draws nothing — the join itself is the
+ *  only mark on the drawing. Every dot sits on the same point (the union), so the
+ *  pipe halves butt together with no gap and no arrowhead hanging in space. */
 export function JunctionNode() {
+  const at = { left: "50%", top: "50%", transform: "translate(-50%, -50%)" } as const;
   return (
     <div className="relative h-3.5 w-3.5">
-      <Handle id="t1" type="target" position={Position.Left} style={{ top: "50%", left: -4 }} />
-      <Handle id="ls1" type="source" position={Position.Left} style={{ top: "50%", left: -4 }} />
-      <Handle id="s1" type="source" position={Position.Right} style={{ top: "50%", right: -4 }} />
-      <Handle id="rt1" type="target" position={Position.Right} style={{ top: "50%", right: -4 }} />
-      <Handle id="tt1" type="target" position={Position.Top} style={{ left: "50%", top: -4 }} />
-      <Handle id="st1" type="source" position={Position.Top} style={{ left: "50%", top: -4 }} />
-      <Handle id="tb1" type="target" position={Position.Bottom} style={{ left: "50%", bottom: -4 }} />
-      <Handle id="sb1" type="source" position={Position.Bottom} style={{ left: "50%", bottom: -4 }} />
+      <Handle id="t1" type="target" position={Position.Left} style={at} />
+      <Handle id="ls1" type="source" position={Position.Left} style={at} />
+      <Handle id="s1" type="source" position={Position.Right} style={at} />
+      <Handle id="rt1" type="target" position={Position.Right} style={at} />
+      <Handle id="tt1" type="target" position={Position.Top} style={at} />
+      <Handle id="st1" type="source" position={Position.Top} style={at} />
+      <Handle id="tb1" type="target" position={Position.Bottom} style={at} />
+      <Handle id="sb1" type="source" position={Position.Bottom} style={at} />
     </div>
   );
 }
