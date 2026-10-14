@@ -297,7 +297,8 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
           >
             {formatSize(size)}
           </div>
-          <PipeDot edgeId={props.id} x={lx} y={ly} selected={props.selected} onDrop={props.data?.onDotDrop} />
+          {/* The join dot sits just above the size tag so neither covers the other. */}
+          <PipeDot edgeId={props.id} x={lx} y={ly - 18} selected={props.selected} onDrop={props.data?.onDotDrop} />
         </EdgeLabelRenderer>
       )}
     </>

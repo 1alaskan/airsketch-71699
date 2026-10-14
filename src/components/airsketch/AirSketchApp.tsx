@@ -221,6 +221,8 @@ function Editor() {
 
   // React Flow nodes derived from the diagram
   const color = useMemo(() => pipeColor(), []);
+  // Filled in below (after `update` exists): join two pipes via a dragged pipe dot.
+  const joinPipesRef = useRef<(edgeId: string, sx: number, sy: number, fx: number, fy: number) => void>(() => {});
   const nitrogenColor = useMemo(() => pipeColor("--pipe-nitrogen"), []);
   const built = useMemo(() => {
     const { pos } = computeLayout(diagram);
