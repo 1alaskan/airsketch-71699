@@ -88,6 +88,8 @@ export interface PhotoRule {
   image: string;
   /** "text" checks the description; "model" and "type" check only that field. */
   where?: "text" | "model" | "type";
+  /** True for photos much taller than wide, whose card gives them extra height. */
+  tall?: boolean;
 }
 
 /**
@@ -118,6 +120,7 @@ export const PHOTO_RULES: PhotoRule[] = [
     rule: "Anything piston (a piston compressor, from the Equipment panel or the description) uses the piston photo.",
     match: /\bpiston\b/i,
     image: "/equipment/piston.png",
+    tall: true,
   },
   {
     rule: "Anything needle valve, however a voice transcript spells it, uses the needle valve photo.",
@@ -181,6 +184,15 @@ export function modelImageUrl(model: string, extra = "", type = ""): string {
   }
   if (!model.trim()) return "";
   return `/equipment/${encodeURIComponent(modelImageFile(model))}`;
+}
+
+/**
+ * Whether a stock photo is much taller than it is wide. Such a photo fills a
+ * square box only in height and looks small beside the squarer ones, so the
+ * card gives it a taller picture box instead.
+ */
+export function photoIsTall(image: string): boolean {
+  return PHOTO_RULES.some((r) => r.image === image && r.tall);
 }
 
 export function knownModelType(model: string | null | undefined): NodeType | undefined {
