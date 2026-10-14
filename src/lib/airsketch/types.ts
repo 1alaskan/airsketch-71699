@@ -26,6 +26,8 @@ export interface DNode {
   /** User-chosen card size (drag the corner handles); undefined = default size. */
   w?: number | undefined;
   h?: number | undefined;
+  /** Compressor photo style chosen in the Equipment panel. */
+  variant?: "tank-mounted" | "piston" | undefined;
 }
 
 export interface DEdge {

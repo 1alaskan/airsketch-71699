@@ -115,6 +115,11 @@ export const PHOTO_RULES: PhotoRule[] = [
     image: "/equipment/tank-mounted.png",
   },
   {
+    rule: "Anything piston (a piston compressor, from the Equipment panel or the description) uses the piston photo.",
+    match: /\bpiston\b/i,
+    image: "/equipment/piston.png",
+  },
+  {
     rule: "Anything needle valve, however a voice transcript spells it, uses the needle valve photo.",
     match: /\b(?:needle|needel|neeldle|nedle|needl|nidle|neadle)[\s\-]*valv/i,
     image: "/equipment/needle-valve.png",
