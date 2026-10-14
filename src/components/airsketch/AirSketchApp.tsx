@@ -1053,7 +1053,7 @@ function Editor() {
           </ReactFlow>
 
           <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
-            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Node</Button>
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Equipment</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={addLine} title="Add a dotted line you can attach to pipes">
               <Minus className="[stroke-dasharray:3_3]" /> Dotted line
