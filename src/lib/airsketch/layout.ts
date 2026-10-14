@@ -5,6 +5,7 @@ const BASE: Record<NodeType, number> = {
   separator: 1,
   filter: 1,
   dryer: 2,
+  desiccant: 2,
   drain: 2,
   other: 2,
   valve: 2,

@@ -21,6 +21,13 @@ export function EquipmentIcon({ type, className }: { type: NodeType; className?:
           <path d="M22 48h20" />
         </g>
       )}
+      {type === "desiccant" && (
+        <g {...p}>
+          <rect x="12" y="8" width="18" height="48" rx="4" />
+          <rect x="34" y="8" width="18" height="48" rx="4" />
+          <path d="M21 16v32M43 16v32" />
+        </g>
+      )}
       {type === "filter" && (
         <g {...p}>
           <path d="M14 10h36l-4 6H18z" />

@@ -23,14 +23,15 @@ export const KNOWN_MODELS: KnownModel[] = [
 
 /** Types the user can pick, in this order. separator/drain/other stay in the
  *  NodeType union only so older diagrams keep rendering. */
-export const NODE_TYPES: NodeType[] = ["compressor", "receiver", "dryer", "filter", "nitrogen", "valve", "customer"];
+export const NODE_TYPES: NodeType[] = ["compressor", "receiver", "dryer", "desiccant", "filter", "nitrogen", "valve", "customer"];
 
 /** Human-readable equipment type, as shown in pickers: "6 Nitrogen generator". */
 export const TYPE_LABELS: Record<NodeType, string> = {
   compressor: "Compressor",
   separator: "Separator",
   filter: "Filter",
-  dryer: "Dryer",
+  dryer: "Refrigerated dryer",
+  desiccant: "Desiccant dryer",
   nitrogen: "Nitrogen generator",
   receiver: "Tank",
   drain: "Drain",
@@ -145,6 +146,18 @@ export const PHOTO_RULES: PhotoRule[] = [
     image: "/equipment/filter.png",
   },
   {
+    rule: "A Desiccant dryer type uses the twin-tower photo.",
+    match: /^desiccant$/i,
+    where: "type",
+    image: "/equipment/desiccant.png",
+  },
+  {
+    rule: "A Refrigerated dryer type (type dryer) uses the dryer photo.",
+    match: /^dryer$/i,
+    where: "type",
+    image: "/equipment/dryer.png",
+  },
+  {
     rule: "Anything desiccant dryer, however spelled, uses the twin-tower photo.",
     match: /d[ei]ss?i?c*c?ant/i,
     image: "/equipment/desiccant.png",
@@ -231,7 +244,8 @@ const SYSTEM_RULES = [
   "Every piece of equipment has a number shown on its card. When the user refers to equipment by that number ('connect 3 to the tank', 'delete 2', 'the pipe into 4'), use the number as the node reference; numbers match the blue circle on the card.",
   "Inserting: 'after 6 add X' / 'after component 6 add X' means add X, connect 6 to X, and re-route any pipes that left 6 so they now leave X (delete_edge each old pipe from 6, then connect X to that same target with the same size). 'before 6 add X' is the mirror. Always make the change — do not call note_unknown just because no model was given; add the node with model null and a label like 'Nitrogen generator'.",
   "A needle valve (however spelled) is equipment type 'valve' with label 'Valve' and model null.",
-   "A nitrogen generator (also 'nitro gen', 'N2 generator', 'PSA generator') is equipment type 'nitrogen'.",
+"A nitrogen generator (also 'nitro gen', 'N2 generator', 'PSA generator') is equipment type 'nitrogen'.",
+   "A refrigerated dryer is equipment type 'dryer'; a desiccant dryer is equipment type 'desiccant'. When the user just says 'dryer' without saying which kind, use type 'dryer'.",
    "A dotted line (also 'dashed line', 'future line', 'planned line', 'signal line') is a connection drawn as dots, not a real pipe: add one with connect using dashed true, and switch an existing line with set_line_style (style 'dotted', or style 'solid' to make it a real pipe again). Never invent a new node just because the word 'line' was used.",
 ];
 
