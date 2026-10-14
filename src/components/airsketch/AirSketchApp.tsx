@@ -221,6 +221,8 @@ function Editor() {
 
   // React Flow nodes derived from the diagram
   const color = useMemo(() => pipeColor(), []);
+  // Filled in below (after `update` exists): join two pipes via a dragged pipe dot.
+  const joinPipesRef = useRef<(edgeId: string, sx: number, sy: number, fx: number, fy: number) => void>(() => {});
   const nitrogenColor = useMemo(() => pipeColor("--pipe-nitrogen"), []);
   const built = useMemo(() => {
     const { pos } = computeLayout(diagram);
@@ -290,7 +292,7 @@ function Editor() {
       // other pipe there, so an arrow would point at nothing.
       const endsAtJunction = target?.type === "junction";
       const { markerEnd, ...rest } = appearance;
-      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...rest, ...(endsAtJunction ? {} : { markerEnd }), data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
+      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...rest, ...(endsAtJunction ? {} : { markerEnd }), data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal, onDotDrop: (...args: [string, number, number, number, number]) => joinPipesRef.current(...args) }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
     });
     // Pipes carrying nitrogen, so a dotted line grounded on one can match its colour.
     const nitrogenEdgeIds = new Set(edges.filter((e) => e.data?.nitrogen).map((e) => e.id));
@@ -663,6 +665,27 @@ function Editor() {
     d.edges.push({ id: `e${d.seq++}`, source: e.source, target: jid, size: e.size, sourceHandle: e.sourceHandle ?? "s1", targetHandle: facingHandle(jbox, boxFor(e.source), false), orthogonal: true });
     d.edges.push({ id: `e${d.seq++}`, source: jid, target: e.target, size: e.size, sourceHandle: facingHandle(jbox, boxFor(e.target), true), targetHandle: e.targetHandle ?? "t1", orthogonal: true });
     return jid;
+  };
+  // Dragging a pipe's midpoint dot onto another pipe joins them: both pipes get
+  // a pipe union at the drag start and drop points, linked by a new pipe.
+  joinPipesRef.current = (edgeId, sx, sy, fx, fy) => {
+    const hit = nearestPipeAt(sx, sy, edgeId);
+    if (!hit) return;
+    const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
+    let msg = "";
+    update((d) => {
+      if (hit.id === edgeId) return d;
+      const a = spliceJunction(d, edgeId, { x: fx, y: fy });
+      if (!a) return d;
+      const b = spliceJunction(d, hit.id, fp);
+      if (!b) return d;
+      const newId = `e${d.seq++}`;
+      d.edges.push({ id: newId, source: a, target: b, size: null, orthogonal: true, userHandles: true });
+      d.lastRef = newId;
+      msg = "Pipes joined.";
+      return d;
+    });
+    if (msg) toast.success(msg);
   };
   const onConnect = (raw: Connection) => {
     connectedRef.current = true;
