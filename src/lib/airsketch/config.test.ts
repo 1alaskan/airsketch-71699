@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelImageUrl, tankCapacity, withoutCapacity } from "./config";
+import { modelImageUrl, photoIsTall, tankCapacity, withoutCapacity } from "./config";
 
 describe("equipment photo priority", () => {
   it("keeps receiver photos when notes mention tank-mounted equipment", () => {
@@ -44,5 +44,13 @@ describe("tank capacity", () => {
     expect(withoutCapacity("70 Gallon Tank")).toBe("Tank");
     expect(withoutCapacity("70 Gallon Wet tank")).toBe("Wet tank");
     expect(withoutCapacity("Booster")).toBe("Booster");
+  });
+});
+
+describe("photo picture boxes", () => {
+  it("gives the tall narrow piston photo a taller box", () => {
+    expect(photoIsTall("/equipment/piston.png")).toBe(true);
+    expect(photoIsTall("/equipment/tank-mounted.png")).toBe(false);
+    expect(photoIsTall("")).toBe(false);
   });
 });
