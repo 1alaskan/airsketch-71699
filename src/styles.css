@@ -97,6 +97,10 @@
 .react-flow__node.adding-from .react-flow__handle { opacity: 1; }
 .react-flow__node.selected .react-flow__handle { opacity: 1; }
 .react-flow__node.pipe-end-edit .react-flow__handle { opacity: 1; }
+/* Pipe unions are invisible joins: no dot, no handle dots, and clicks fall
+   through to the pipe underneath so the union can never be grabbed by mistake. */
+.react-flow__node-junction { pointer-events: none; }
+.react-flow__node-junction .react-flow__handle { opacity: 0 !important; }
 .react-flow__edge.selected .react-flow__edgeupdater {
   fill: var(--card);
   stroke: var(--pipe);
