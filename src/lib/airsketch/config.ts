@@ -21,7 +21,9 @@ export const KNOWN_MODELS: KnownModel[] = [
   { model: "To customer", type: "customer" },
 ];
 
-export const NODE_TYPES: NodeType[] = ["compressor", "separator", "filter", "dryer", "nitrogen", "receiver", "drain", "valve", "customer", "other"];
+/** Types the user can pick, in this order. separator/drain/other stay in the
+ *  NodeType union only so older diagrams keep rendering. */
+export const NODE_TYPES: NodeType[] = ["compressor", "receiver", "dryer", "filter", "nitrogen", "valve", "customer"];
 
 /** Human-readable equipment type, as shown in pickers: "6 Nitrogen generator". */
 export const TYPE_LABELS: Record<NodeType, string> = {
