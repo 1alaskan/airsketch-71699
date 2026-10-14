@@ -168,7 +168,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
 
 /** Draggable dot at a pipe's midpoint, like the connection dots on a card's
  *  sides: drag it onto another pipe to join the two pipes there. */
-function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number; y: number; selected?: boolean; onDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }) {
+function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number; y: number; selected?: boolean | undefined; onDrop?: ((edgeId: string, sx: number, sy: number, fx: number, fy: number) => void) | undefined }) {
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   return (
