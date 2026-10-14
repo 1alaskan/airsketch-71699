@@ -44,7 +44,21 @@ export function renumber(d: Diagram): Diagram {
 /** Bring a diagram loaded from storage or a JSON file up to the current rules. */
 export function normalizeDiagram(d: Diagram): Diagram {
   renumber(d);
-  return { ...d, nodes: d.nodes.map((n) => ({ ...n, type: nitrogenType(n), model: tankModel(n) })) };
+  return {
+    ...d,
+    nodes: d.nodes.map((n) => {
+      // Older saves stored the dryer style as a variant; the two dryers are
+      // separate equipment types now, so lift the variant onto the type.
+      const v = n.variant as string | undefined;
+      const migrated =
+        v === "desiccant"
+          ? { ...n, type: "desiccant" as NodeType, variant: undefined }
+          : v === "refrigerated"
+            ? { ...n, variant: undefined }
+            : n;
+      return { ...migrated, type: nitrogenType(migrated), model: tankModel(migrated) };
+    }),
+  };
 }
 
 export function resolveNode(d: Diagram, ref: unknown): DNode | undefined {

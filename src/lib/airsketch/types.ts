@@ -1,6 +1,7 @@
 export type NodeType =
   | "compressor"
   | "dryer"
+  | "desiccant"
   | "filter"
   | "separator"
   | "receiver"
@@ -27,7 +28,7 @@ export interface DNode {
   w?: number | undefined;
   h?: number | undefined;
   /** Compressor photo style chosen in the Equipment panel. */
-  variant?: "tank-mounted" | "piston" | "refrigerated" | "desiccant" | undefined;
+  variant?: "tank-mounted" | "piston" | undefined;
 }
 
 export interface DEdge {

@@ -83,8 +83,6 @@ function EquipmentImage({ node, hasNotes }: { node: DNode; hasNotes: boolean }) 
   const VARIANT_TEXT: Record<NonNullable<DNode["variant"]>, string> = {
     "tank-mounted": "tank mounted",
     piston: "piston",
-    refrigerated: "refrigerated",
-    desiccant: "desiccant",
   };
   const variantText = node.variant ? VARIANT_TEXT[node.variant] ?? "" : "";
   const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes} ${variantText}`, node.type) || null;

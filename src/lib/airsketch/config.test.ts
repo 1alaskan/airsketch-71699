@@ -30,6 +30,8 @@ describe("equipment photo priority", () => {
     expect(modelImageUrl("QDT", "", "filter")).toBe("/equipment/qdt.png");
     expect(modelImageUrl("DD50+", "", "filter")).toBe("/equipment/filter.png");
     expect(modelImageUrl("", "desiccant dryer", "dryer")).toBe("/equipment/desiccant.png");
+    expect(modelImageUrl("", "", "desiccant")).toBe("/equipment/desiccant.png");
+    expect(modelImageUrl("", "Refrigerated dryer", "dryer")).toBe("/equipment/dryer.png");
   });
 });
 describe("tank capacity", () => {
