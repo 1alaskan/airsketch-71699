@@ -80,7 +80,13 @@ function EquipmentImage({ node, hasNotes }: { node: DNode; hasNotes: boolean }) 
   const [failed, setFailed] = useState<string | null>(null);
   // The photo variant chosen in the Equipment panel counts as description text
   // so it feeds the same PHOTO_RULES lookup ("tank mounted", "piston").
-  const variantText = node.variant === "piston" ? "piston" : node.variant === "tank-mounted" ? "tank mounted" : "";
+  const VARIANT_TEXT: Record<NonNullable<DNode["variant"]>, string> = {
+    "tank-mounted": "tank mounted",
+    piston: "piston",
+    refrigerated: "refrigerated",
+    desiccant: "desiccant",
+  };
+  const variantText = node.variant ? VARIANT_TEXT[node.variant] ?? "" : "";
   const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes} ${variantText}`, node.type) || null;
   // A tall, narrow photo only fills a square box in height, so it gets a taller
   // box (and a slightly taller card) instead of drawing small and thin.
