@@ -146,18 +146,6 @@ export const PHOTO_RULES: PhotoRule[] = [
     image: "/equipment/filter.png",
   },
   {
-    rule: "A Desiccant dryer type uses the twin-tower photo.",
-    match: /^desiccant$/i,
-    where: "type",
-    image: "/equipment/desiccant.png",
-  },
-  {
-    rule: "A Refrigerated dryer type (type dryer) uses the dryer photo.",
-    match: /^dryer$/i,
-    where: "type",
-    image: "/equipment/dryer.png",
-  },
-  {
     rule: "Anything desiccant dryer, however spelled, uses the twin-tower photo.",
     match: /d[ei]ss?i?c*c?ant/i,
     image: "/equipment/desiccant.png",
