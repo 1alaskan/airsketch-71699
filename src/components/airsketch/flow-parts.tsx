@@ -195,7 +195,9 @@ function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number
         setDrag(null);
         if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 4) onDrop?.(edgeId, e.clientX, e.clientY, x, y);
       }}
-    />
+    >
+      <div className="h-2 w-2 rounded-full border border-pipe bg-card" />
+    </div>
   );
 }
 
