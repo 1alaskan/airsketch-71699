@@ -16,7 +16,7 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { cn } from "@/lib/utils";
-import { isTankText, modelImageUrl, tankCapacity, TYPE_LABELS, withoutCapacity } from "@/lib/airsketch/config";
+import { isTankText, modelImageUrl, photoIsTall, tankCapacity, TYPE_LABELS, withoutCapacity } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
 import { pathHitsBoxes, straightPipeRoute } from "@/lib/airsketch/pipe-routing";
 import type { DNode } from "@/lib/airsketch/types";
@@ -76,12 +76,16 @@ function useCardScale() {
   return Math.min(w / BASE_W, h / BASE_H);
 }
 
-function EquipmentImage({ node, size = "h-28 w-28" }: { node: DNode; size?: string }) {
+function EquipmentImage({ node, hasNotes }: { node: DNode; hasNotes: boolean }) {
   const [failed, setFailed] = useState<string | null>(null);
   // The photo variant chosen in the Equipment panel counts as description text
   // so it feeds the same PHOTO_RULES lookup ("tank mounted", "piston").
   const variantText = node.variant === "piston" ? "piston" : node.variant === "tank-mounted" ? "tank mounted" : "";
   const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes} ${variantText}`, node.type) || null;
+  // A tall, narrow photo only fills a square box in height, so it gets a taller
+  // box (and a slightly taller card) instead of drawing small and thin.
+  const tall = photoIsTall(src ?? "");
+  const size = tall ? (hasNotes ? "h-32 w-28" : "h-40 w-28") : hasNotes ? "h-20 w-28" : "h-28 w-28";
   if (src && failed !== src) {
     return <img src={src} alt="" className={cn(size, "object-contain")} onError={() => setFailed(src)} draggable={false} />;
   }
@@ -129,7 +133,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
           picture, model and label text grow proportionally when resized. */}
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
         <div className="flex flex-col items-center gap-1" style={{ width: BASE_W - 16, transform: `scale(${s})` }}>
-          {isCustomer ? <PlantIcon className={cn(hasNotes ? "h-20 w-28" : "h-28 w-28", "text-steel")} /> : <EquipmentImage node={n} size={hasNotes ? "h-20 w-28" : "h-28 w-28"} />}
+          {isCustomer ? <PlantIcon className={cn(hasNotes ? "h-20 w-28" : "h-28 w-28", "text-steel")} /> : <EquipmentImage node={n} hasNotes={hasNotes} />}
           {/* Type leads the card in black; the model sits under it in small grey. */}
           <div className="w-full truncate text-center text-lg font-semibold">
             {isCustomer
