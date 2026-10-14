@@ -259,12 +259,12 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   );
 }
 
-/** Tiny dot where one pipe joins another. One in/out dot per side, centered. */
-export function JunctionNode({ selected }: NodeProps) {
-  const dot = "h-full w-full rounded-full border-2 border-pipe bg-pipe";
+/** Invisible marker where one pipe joins another. It holds the connection dots so
+ *  the two pipes meet at exactly that spot, but draws nothing — the join itself is
+ *  the only mark on the drawing. */
+export function JunctionNode() {
   return (
-    <div className={cn("relative h-3.5 w-3.5", selected && "rounded-full ring-2 ring-ring ring-offset-1")}>
-      <div className={dot} />
+    <div className="relative h-3.5 w-3.5">
       <Handle id="t1" type="target" position={Position.Left} style={{ top: "50%", left: -4 }} />
       <Handle id="ls1" type="source" position={Position.Left} style={{ top: "50%", left: -4 }} />
       <Handle id="s1" type="source" position={Position.Right} style={{ top: "50%", right: -4 }} />
