@@ -166,6 +166,39 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
   );
 }
 
+/** Draggable dot at a pipe's midpoint, like the connection dots on a card's
+ *  sides: drag it onto another pipe to join the two pipes there. */
+function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number; y: number; selected?: boolean; onDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }) {
+  const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  return (
+    <div
+      className={cn(
+        "nodrag nopan pointer-events-auto absolute h-2 w-2 cursor-crosshair rounded-full border border-pipe bg-card transition-opacity",
+        selected || drag ? "opacity-100" : "opacity-40 hover:opacity-100",
+      )}
+      style={{ transform: `translate(-50%, -50%) translate(${x + (drag?.dx ?? 0)}px, ${y + (drag?.dy ?? 0)}px)`, zIndex: 10 }}
+      title="Drag onto another pipe to join them"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        start.current = { x: e.clientX, y: e.clientY };
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        setDrag({ dx: 0, dy: 0 });
+      }}
+      onPointerMove={(e) => {
+        if (start.current) setDrag({ dx: e.clientX - start.current.x, dy: e.clientY - start.current.y });
+      }}
+      onPointerUp={(e) => {
+        const s = start.current;
+        start.current = null;
+        setDrag(null);
+        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 4) onDrop?.(edgeId, e.clientX, e.clientY, x, y);
+      }}
+    />
+  );
+}
+
 type Box = { x: number; y: number; w: number; h: number };
 function boxOf(n: ReturnType<typeof useInternalNode>): Box | null {
   if (!n) return null;
@@ -264,6 +297,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
           >
             {formatSize(size)}
           </div>
+          <PipeDot edgeId={props.id} x={lx} y={ly} selected={props.selected} onDrop={props.data?.onDotDrop} />
         </EdgeLabelRenderer>
       )}
     </>
