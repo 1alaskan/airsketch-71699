@@ -174,8 +174,8 @@ function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number
   return (
     <div
       className={cn(
-        "nodrag nopan pointer-events-auto absolute h-2 w-2 cursor-crosshair rounded-full border border-pipe bg-card transition-opacity",
-        selected || drag ? "opacity-100" : "opacity-40 hover:opacity-100",
+        "nodrag nopan pointer-events-auto absolute flex h-6 w-6 cursor-crosshair items-center justify-center rounded-full transition-opacity",
+        selected || drag ? "opacity-100" : "opacity-60 hover:opacity-100",
       )}
       style={{ transform: `translate(-50%, -50%) translate(${x + (drag?.dx ?? 0)}px, ${y + (drag?.dy ?? 0)}px)`, zIndex: 10 }}
       title="Drag onto another pipe to join them"
