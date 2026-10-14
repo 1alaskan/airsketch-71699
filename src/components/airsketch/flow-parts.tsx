@@ -103,7 +103,6 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
   // once the animation finishes so every pipe ends at the real dot.
   const updateNodeInternals = useUpdateNodeInternals();
   const isCustomer = n.type === "customer";
-  const missing = !n.model && !isCustomer;
   const s = useCardScale();
   const hasNotes = !!n.notes?.trim();
   // A tank's model is always "Tank", the same word the type line already shows,
@@ -121,7 +120,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
     <div
       className={cn(
         "animate-node-pop relative flex h-full w-full min-w-44 flex-col items-center justify-center rounded-md border-2 bg-card px-2 pb-2 pt-3 shadow-sm",
-        isCustomer ? "border-dashed border-steel/40 bg-muted" : missing ? "border-warning bg-warning-soft" : "border-border",
+        isCustomer ? "border-dashed border-steel/40 bg-muted" : "border-border",
         selected && "ring-2 ring-ring ring-offset-2",
       )}
       onAnimationEnd={() => updateNodeInternals(id)}
@@ -153,7 +152,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
               ? n.label && n.label.trim().toLowerCase() !== TYPE_LABELS.customer.trim().toLowerCase()
                 ? n.label
                 : null
-              : capacity ?? (n.model ? (showModel ? n.model : null) : <span className="italic">model?</span>)}
+              : capacity ?? (showModel ? n.model : null)}
           </div>
           {hasNotes && (
             <div className="w-full line-clamp-2 text-center text-xs leading-snug text-muted-foreground">
