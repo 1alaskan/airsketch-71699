@@ -227,6 +227,9 @@ function Editor() {
     const nodes: Node[] = diagram.nodes.map((n, i) => ({
       id: n.id,
       type: n.type === "junction" ? "junction" : "equipment",
+      // A pipe union is plumbing, not an item: it can't be clicked, dragged,
+      // box-selected or copied — only the pipes running through it can.
+      ...(n.type === "junction" ? { selectable: false, draggable: false } : {}),
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n, num: n.num ?? i + 1 },
       className: cn(addingFrom === n.id && "adding-from", sel?.kind === "edge" && diagram.edges.some((e) => e.id === sel.id && (e.source === n.id || e.target === n.id)) && "pipe-end-edit"),
