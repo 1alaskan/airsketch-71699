@@ -1261,6 +1261,19 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
           <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
           <SelectContent>{NODE_TYPES.map((t) => <SelectItem key={t} value={t}>{TYPE_LABELS[t] ?? t}</SelectItem>)}</SelectContent>
         </Select>
+        {node.type === "compressor" && (
+          <div className="flex gap-1.5 pt-1.5">
+            {([["tank-mounted", "Tank mounted"], ["piston", "Piston"]] as const).map(([v, label]) => (
+              <button
+                key={v}
+                className={cn("flex-1 rounded border px-2 py-1 text-xs hover:bg-accent", node.variant === v ? "border-primary bg-accent font-medium" : "bg-background")}
+                onClick={() => onChange({ variant: node.variant === v ? undefined : v })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="space-y-1">
         <Label className="text-xs">Model</Label>
