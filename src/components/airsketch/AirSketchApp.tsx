@@ -771,7 +771,7 @@ function Editor() {
     });
     if (msg) toast.success(msg);
   };
-  const addNode = (type: NodeType = "other", label = "") => {
+  const addNode = (type: NodeType = "compressor", label = "") => {
     const d = structuredClone(h.ref.current);
     const id = `n${d.seq++}`;
     // stand alone: no pipes, dropped just right of the flow line, pinned so it never joins it
@@ -1253,7 +1253,10 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
         <Label className="text-xs">Type</Label>
         <Select value={node.type} onValueChange={(v) => onChange(v === "valve" && !node.label.trim() ? { type: v as NodeType, label: "Valve" } : { type: v as NodeType })}>
           <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-          <SelectContent>{NODE_TYPES.map((t) => <SelectItem key={t} value={t}>{TYPE_LABELS[t] ?? t}</SelectItem>)}</SelectContent>
+          <SelectContent>
+            {NODE_TYPES.map((t) => <SelectItem key={t} value={t}>{TYPE_LABELS[t] ?? t}</SelectItem>)}
+            {!NODE_TYPES.includes(node.type) && <SelectItem value={node.type}>{TYPE_LABELS[node.type] ?? node.type}</SelectItem>}
+          </SelectContent>
         </Select>
         {node.type === "compressor" && (
           <div className="flex gap-1.5 pt-1.5">
