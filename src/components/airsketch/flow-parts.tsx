@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -60,7 +60,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
