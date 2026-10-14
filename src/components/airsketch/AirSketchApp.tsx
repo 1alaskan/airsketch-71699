@@ -1079,13 +1079,7 @@ function Editor() {
 
           {diagram.nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-              <div className="pointer-events-auto max-w-sm text-center">
-                <p className="text-lg font-semibold">Describe the system</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Try “GA20FF feeds the 70 gallon tank, then the UD 50+ dryer, then to the customer.”
-                </p>
-                <Button size="sm" variant="outline" className="mt-4" onClick={runSample}><Sparkles /> Load sample system</Button>
-              </div>
+              <Button size="sm" variant="outline" className="pointer-events-auto shadow-sm" onClick={runSample}><Sparkles /> Load sample system</Button>
             </div>
           )}
 
