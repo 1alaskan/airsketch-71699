@@ -179,24 +179,33 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   // Ends always sit on the dots; overlapping pipes get their middle run nudged
   // sideways (perpendicular to the pipe) so parallel pipes draw as separate lines.
   const off = props.data?.offset ?? 0;
-  const sBox = boxOf(useInternalNode(props.source));
-  const tBox = boxOf(useInternalNode(props.target));
+  const sNode = useInternalNode(props.source);
+  const tNode = useInternalNode(props.target);
+  // A pipe union is an invisible join, not a card: routes must run to the join
+  // itself, and no pipe should steer around something it can't see.
+  const sUnion = sNode?.type === "junction";
+  const tUnion = tNode?.type === "junction";
+  const joinPoint = (x: number, y: number): Box => ({ x: x - 1, y: y - 1, w: 2, h: 2 });
+  const sBox = sUnion ? joinPoint(props.sourceX, props.sourceY) : boxOf(sNode);
+  const tBox = tUnion ? joinPoint(props.targetX, props.targetY) : boxOf(tNode);
+  const growBox = (b: Box): Box => ({ x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 });
+  const sRoute = sUnion || !sBox ? sBox : growBox(sBox);
+  const tRoute = tUnion || !tBox ? tBox : growBox(tBox);
   const nodeLookup = useStore((state) => state.nodeLookup);
   // Subscribe to live geometry as other equipment moves or resizes.
   const geometry = useStore((state) => [...state.nodeLookup.values()].map((n) => `${n.id}:${n.internals.positionAbsolute.x},${n.internals.positionAbsolute.y},${n.measured?.width},${n.measured?.height}`).join(";"));
   void geometry;
-  const obstacles = [...nodeLookup.values()].filter((n) => n.id !== props.source && n.id !== props.target).flatMap((n) => {
+  const obstacles = [...nodeLookup.values()].filter((n) => n.id !== props.source && n.id !== props.target && n.type !== "junction").flatMap((n) => {
     const box = boxOf(n);
     return box ? [box] : [];
   });
   let path: string;
   let lx: number;
   let ly: number;
-  if (props.data?.straight && sBox && tBox) {
+  if (props.data?.straight && sRoute && tRoute) {
     // Grow end boxes by the dot offset so the arrowhead stops just outside the
     // card border (like normal pipes) instead of being hidden under the card.
-    const grow = (b: Box): Box => ({ x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 });
-    [path, lx, ly] = straightPipeRoute(grow(sBox), grow(tBox), obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
+    [path, lx, ly] = straightPipeRoute(sRoute, tRoute, obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
   } else if (props.data?.orthogonal) {
     [path, lx, ly] = getSmoothStepPath({
       ...props,
@@ -223,9 +232,8 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     [path, lx, ly] = getSmoothStepPath({ ...props, borderRadius: 10 });
   }
   // Never let a pipe cut through another card: detour around it instead.
-  if (!props.data?.straight && sBox && tBox && pathHitsBoxes(path, obstacles)) {
-    const grow = (b: Box): Box => ({ x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 });
-    const [p2, x2, y2] = straightPipeRoute(grow(sBox), grow(tBox), obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
+  if (!props.data?.straight && sRoute && tRoute && pathHitsBoxes(path, obstacles)) {
+    const [p2, x2, y2] = straightPipeRoute(sRoute, tRoute, obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
     if (p2 && !pathHitsBoxes(p2, obstacles)) { path = p2; lx = x2; ly = y2; }
   }
   const size = props.data?.size ?? null;
@@ -238,6 +246,9 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
           strokeWidth: 2.5,
           fill: "none",
           ...(props.style ?? {}),
+          // Ends of a pipe that meets a union are rounded so the two halves
+          // overlap at the join instead of leaving a hairline gap.
+          ...(sUnion || tUnion ? { strokeLinecap: "round" as const } : {}),
           ...(props.data?.dashed ? { strokeDasharray: "8 6" } : {}),
         }}
         {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})}
