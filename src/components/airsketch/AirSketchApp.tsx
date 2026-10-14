@@ -286,8 +286,8 @@ function Editor() {
         sourceHandle = facingHandle(a, b, true);
         targetHandle = facingHandle(b, a, false);
       }
-      // A pipe ending at a junction dot (pipe union) gets no arrowhead — the dot
-      // is the connection point, an arrow on top of it looks wrong.
+      // A pipe that ends at a pipe union gets no arrowhead — it simply meets the
+      // other pipe there, so an arrow would point at nothing.
       const endsAtJunction = target?.type === "junction";
       const { markerEnd, ...rest } = appearance;
       return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...rest, ...(endsAtJunction ? {} : { markerEnd }), data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
@@ -648,7 +648,7 @@ function Editor() {
     }
     return hit;
   };
-  /** Splice a junction dot into pipe `edgeId` at flow position `fp`. Returns the junction id. */
+  /** Splice a pipe union into pipe `edgeId` at flow position `fp`. Returns the junction id. */
   const spliceJunction = (d: Diagram, edgeId: string, fp: { x: number; y: number }) => {
     const e = d.edges.find((x) => x.id === edgeId);
     if (!e) return null;
@@ -717,7 +717,7 @@ function Editor() {
     const t = "changedTouches" in event ? event.changedTouches[0] : null;
     return t ? { x: t.clientX, y: t.clientY } : { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY };
   };
-  // Dropping a new pipe's loose end onto another pipe joins them with a junction dot.
+  // Dropping a new pipe's loose end onto another pipe joins them at a pipe union.
   const onConnectEnd = (event: MouseEvent | TouchEvent) => {
     const from = dragFrom.current;
     const landed = connectedRef.current;
@@ -744,7 +744,7 @@ function Editor() {
     });
     if (msg) toast.success(msg);
   };
-  // Dropping a reconnected pipe end onto another pipe joins them with a junction dot.
+  // Dropping a reconnected pipe end onto another pipe joins them at a pipe union.
   const onReconnectEnd = (event: MouseEvent | TouchEvent, edge: { id: string }, handleType: "source" | "target") => {
     const landed = connectedRef.current;
     connectedRef.current = false;
@@ -1010,7 +1010,7 @@ function Editor() {
             connectionMode={ConnectionMode.Loose}
             connectionRadius={40}
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
-            onNodeClick={(_, n) => !eraseMode && n.type !== "textbox" && setSel({ kind: "node", id: n.id })}
+            onNodeClick={(_, n) => !eraseMode && n.type !== "textbox" && n.type !== "junction" && setSel({ kind: "node", id: n.id })}
             onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={(e) => { pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); setSel(null); setAddingFrom(null); setLineSel(null); }}
             selectionOnDrag={eraseMode || selectMode}
