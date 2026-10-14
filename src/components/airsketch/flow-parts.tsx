@@ -78,7 +78,10 @@ function useCardScale() {
 
 function EquipmentImage({ node, size = "h-28 w-28" }: { node: DNode; size?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes}`, node.type) || null;
+  // The photo variant chosen in the Equipment panel counts as description text
+  // so it feeds the same PHOTO_RULES lookup ("tank mounted", "piston").
+  const variantText = node.variant === "piston" ? "piston" : node.variant === "tank-mounted" ? "tank mounted" : "";
+  const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes} ${variantText}`, node.type) || null;
   if (src && failed !== src) {
     return <img src={src} alt="" className={cn(size, "object-contain")} onError={() => setFailed(src)} draggable={false} />;
   }
