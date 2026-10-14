@@ -261,10 +261,19 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
 
 /** Invisible marker where one pipe joins another. It holds the connection dots so
  *  the pipes meet at exactly that spot, but draws nothing — the join itself is the
- *  only mark on the drawing. Every dot sits on the same point (the union), so the
- *  pipe halves butt together with no gap and no arrowhead hanging in space. */
+ *  only mark on the drawing. Every dot sits on the same point (the union), and each
+ *  is a pin rather than a disc, so pipe ends land on the union instead of stopping
+ *  short of it and leaving a gap where the dot used to be. */
 export function JunctionNode() {
-  const at = { left: "50%", top: "50%", transform: "translate(-50%, -50%)" } as const;
+  const at = {
+    left: "50%",
+    top: "50%",
+    width: 0,
+    height: 0,
+    minWidth: 0,
+    minHeight: 0,
+    transform: "translate(-50%, -50%)",
+  } as const;
   return (
     <div className="relative h-3.5 w-3.5">
       <Handle id="t1" type="target" position={Position.Left} style={at} />
