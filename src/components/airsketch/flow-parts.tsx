@@ -403,15 +403,21 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
       })}
       {(
         <EdgeLabelRenderer>
-          <div
-            className={cn(
-              "nodrag nopan pointer-events-auto absolute rounded border bg-card px-1.5 py-0.5 font-mono text-xs",
-              size ? (props.data?.nitrogen ? "border-pipe-nitrogen/40 font-semibold text-pipe-nitrogen" : "border-pipe/40 font-semibold text-pipe") : "italic text-muted-foreground",
-            )}
-            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }}
-          >
-            {formatSize(size)}
-          </div>
+          {(multi
+            ? runs.flatMap((r, i) => Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y) < 35 ? [] : [{ s: segSizes?.[i] ?? size, x: (r.a.x + r.b.x) / 2, y: (r.a.y + r.b.y) / 2, k: i }])
+            : [{ s: size, x: lx, y: ly, k: -1 }]
+          ).map((t) => (
+            <div
+              key={t.k}
+              className={cn(
+                "nodrag nopan pointer-events-auto absolute rounded border bg-card px-1.5 py-0.5 font-mono text-xs",
+                t.s ? (props.data?.nitrogen ? "border-pipe-nitrogen/40 font-semibold text-pipe-nitrogen" : "border-pipe/40 font-semibold text-pipe") : "italic text-muted-foreground",
+              )}
+              style={{ transform: `translate(-50%, -50%) translate(${t.x}px, ${t.y}px)` }}
+            >
+              {formatSize(t.s)}
+            </div>
+          ))}
           {/* The join dot sits just above the size tag so neither covers the other. */}
           <PipeDot edgeId={props.id} x={lx} y={ly - 18} selected={props.selected} onDrop={props.data?.onDotDrop} />
         </EdgeLabelRenderer>
