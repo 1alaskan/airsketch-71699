@@ -763,6 +763,10 @@ function Editor() {
   const [snapHint, setSnapHint] = useState<{ x: number; y: number } | null>(null);
   const snapExclude = useRef<string | undefined>(undefined);
   const snapActive = useRef(false);
+  const [joinFrom, setJoinFromState] = useState<{ edgeId: string; fx: number; fy: number; click: boolean } | null>(null);
+  const joinFromRef = useRef(joinFrom);
+  const setJoinFrom = (v: typeof joinFrom) => { joinFromRef.current = v; setJoinFromState(v); };
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const nearestRef = useRef(nearestPipeAt);
   nearestRef.current = nearestPipeAt;
   const startSnap = (exclude?: string) => { snapExclude.current = exclude; snapActive.current = true; };
@@ -775,6 +779,7 @@ function Editor() {
       const t = "touches" in e ? e.touches[0] : e;
       if (!t) return;
       const x = t.clientX, y = t.clientY;
+      if (joinFromRef.current) setCursor({ x, y });
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const overHandle = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest?.(".react-flow__node-equipment");
@@ -785,12 +790,23 @@ function Editor() {
         setSnapHint(hit ? { x: hit.x, y: hit.y } : null);
       });
     };
-    const up = () => { snapActive.current = false; cancelAnimationFrame(raf); clear(); };
+    const up = () => {
+      // Click-to-join keeps the preview alive until the second click.
+      if (joinFromRef.current?.click) return;
+      if (joinFromRef.current) { joinFromRef.current = null; setJoinFromState(null); setCursor(null); }
+      snapActive.current = false; cancelAnimationFrame(raf); clear();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !joinFromRef.current) return;
+      joinFromRef.current = null; setJoinFromState(null); setCursor(null);
+      snapActive.current = false; clear();
+    };
+    window.addEventListener("keydown", key);
     window.addEventListener("pointermove", move);
     window.addEventListener("touchmove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("touchend", up);
-    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("touchmove", move); window.removeEventListener("pointerup", up); window.removeEventListener("touchend", up); clear(); };
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("touchmove", move); window.removeEventListener("pointerup", up); window.removeEventListener("touchend", up); window.removeEventListener("keydown", key); clear(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Splice a pipe union into pipe `edgeId` at flow position `fp`. Returns the junction id. */
   const spliceJunction = (d: Diagram, edgeId: string, fp: { x: number; y: number }) => {
@@ -1239,8 +1255,19 @@ function Editor() {
             connectionRadius={40}
             connectionLineStyle={{ stroke: "var(--pipe)", strokeWidth: 3, strokeDasharray: "6 4" }}
             onNodeClick={(_, n) => !eraseMode && n.type !== "textbox" && n.type !== "junction" && setSel({ kind: "node", id: n.id })}
-            onEdgeClick={(_, e) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
-            onPaneClick={(e) => { pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); setSel(null); setAddingFrom(null); setLineSel(null); }}
+            onEdgeClick={(ev, e) => {
+              const j = joinFromRef.current;
+              if (j?.click) {
+                setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null);
+                document.querySelectorAll(".pipe-snap-target").forEach((el) => el.classList.remove("pipe-snap-target"));
+                if (e.id !== j.edgeId) joinPipesRef.current(j.edgeId, ev.clientX, ev.clientY, j.fx, j.fy);
+                return;
+              }
+              if (!eraseMode && !e.id.startsWith("__")) setSel({ kind: "edge", id: e.id });
+            }}
+            data-old-edge-click={undefined && ((_: unknown, e: { id: string }) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
+            onPaneClick={(e) => {
+              if (joinFromRef.current?.click) { setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null); document.querySelectorAll(".pipe-snap-target").forEach((el) => el.classList.remove("pipe-snap-target")); return; } pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); setSel(null); setAddingFrom(null); setLineSel(null); }}
             selectionOnDrag={eraseMode || selectMode}
             panOnDrag={!eraseMode && !selectMode}
             nodesDraggable={!eraseMode}
@@ -1286,6 +1313,16 @@ function Editor() {
             <Controls showInteractive={false} position="bottom-left" />
             <DottedLines lines={diagram.lines ?? []} nitrogenEdges={built.nitrogenEdgeIds} selectedId={lineSel} version={rfNodes} onSelect={(id) => { setLineSel(id); if (id) setSel(null); }} onChange={changeLine} onDelete={deleteLine} />
           </ReactFlow>
+          {joinFrom && cursor && (() => {
+            const a = rf.flowToScreenPosition({ x: joinFrom.fx, y: joinFrom.fy });
+            const b = snapHint ?? cursor;
+            return (
+              <svg aria-hidden className="pointer-events-none fixed inset-0 z-40 h-screen w-screen">
+                <path d={`M ${a.x} ${a.y} L ${b.x} ${a.y} L ${b.x} ${b.y}`} fill="none" stroke="var(--primary)" strokeWidth={2.5} strokeDasharray="6 4" />
+                <circle cx={a.x} cy={a.y} r={5} fill="var(--primary)" />
+              </svg>
+            );
+          })()}
           {snapHint && (
             <div
               aria-hidden
