@@ -1138,11 +1138,11 @@ function Editor() {
       if (!(e.metaKey || e.ctrlKey)) return;
       const key = e.key.toLowerCase();
       if (key === "c" || key === "x") {
-        // everything highlighted via Select area, plus the panel-selected node
+        // everything highlighted via a box selection, plus the panel-selected node
         const ids = new Set(rf.getNodes().filter((n) => n.selected && !n.id.startsWith("__")).map((n) => n.id));
         if (sel?.kind === "node") ids.add(sel.id);
         const nodes = h.ref.current.nodes.filter((x) => ids.has(x.id));
-        // pipes: ones highlighted via Select area, the panel-selected pipe, and
+        // pipes: ones highlighted via a box selection, the panel-selected pipe, and
         // every pipe whose two components are both being copied
         const edgeIds = new Set(rf.getEdges().filter((e2) => e2.selected).map((e2) => e2.id));
         if (sel?.kind === "edge") edgeIds.add(sel.id);
