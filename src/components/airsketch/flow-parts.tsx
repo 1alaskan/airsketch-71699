@@ -318,7 +318,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   let pts: Pt[] = saved && saved.length >= 2 ? repinRoute(saved, src, tgt) : simplifyRoute(polyOf(path.includes("Q") ? getSmoothStepPath({ ...props, borderRadius: 0 })[0] : path));
   if (drag) pts = drag;
   if (drag || (saved && saved.length >= 2)) [path, lx, ly] = polyPath(pts);
-  const startSegDrag = (i: number, e: React.PointerEvent) => {
+  const startSegDrag = (i: number, e: React.PointerEvent<Element>) => {
     e.stopPropagation(); e.preventDefault();
     const base = pts.map((p) => ({ ...p }));
     const horiz = Math.abs(base[i]!.y - base[i + 1]!.y) < 0.5;
@@ -330,15 +330,15 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     const orig = horiz ? base[k]!.y : base[k]!.x;
     const snaps = horiz ? [src.y, tgt.y] : [src.x, tgt.x];
     let latest = base;
-    const el = e.currentTarget as HTMLElement;
+    const el = e.currentTarget as Element;
     el.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => {
-      let v = orig + (horiz ? ev.clientY - sy : ev.clientX - sx) / zoom;
+    const move = (ev: Event) => { const pe = ev as PointerEvent; {
+      let v = orig + (horiz ? pe.clientY - sy : pe.clientX - sx) / zoom;
       const near = snaps.find((s2) => Math.abs(s2 - v) < 8);
       if (near !== undefined) v = near;
       latest = base.map((p, j) => (j === k || j === k + 1 ? (horiz ? { x: p.x, y: v } : { x: v, y: p.y }) : p));
       setDrag(latest);
-    };
+    } };
     const up = () => {
       el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up);
       setDrag(null);
@@ -363,6 +363,24 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
         }}
         {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})}
       />
+      {(props.selected || drag) && pts.slice(1).map((b, j) => {
+        const a = pts[j]!;
+        const horiz = Math.abs(a.y - b.y) < 0.5;
+        const len = horiz ? Math.abs(b.x - a.x) : Math.abs(b.y - a.y);
+        if (len < 10) return null;
+        const sh = (v: number, w: number) => (w > v ? v + 6 : v - 6);
+        return (
+          <line
+            key={j}
+            className="nodrag nopan"
+            x1={horiz ? sh(a.x, b.x) : a.x} y1={horiz ? a.y : sh(a.y, b.y)}
+            x2={horiz ? sh(b.x, a.x) : b.x} y2={horiz ? b.y : sh(b.y, a.y)}
+            stroke="transparent" strokeWidth={14}
+            style={{ pointerEvents: "stroke", cursor: horiz ? "ns-resize" : "ew-resize" }}
+            onPointerDown={(e) => startSegDrag(j, e)}
+          ><title>Drag to slide this section</title></line>
+        );
+      })}
       {(
         <EdgeLabelRenderer>
           <div
@@ -375,21 +393,6 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
             {formatSize(size)}
           </div>
           {/* The join dot sits just above the size tag so neither covers the other. */}
-          {(props.selected || drag) && pts.slice(1).map((b, j) => {
-            const a = pts[j]!;
-            const horiz = Math.abs(a.y - b.y) < 0.5;
-            const len = horiz ? Math.abs(b.x - a.x) : Math.abs(b.y - a.y);
-            if (len < 10) return null;
-            return (
-              <div
-                key={j}
-                className="nodrag nopan pointer-events-auto absolute"
-                title="Drag to slide this section"
-                style={{ left: Math.min(a.x, b.x) + (horiz ? 6 : -7), top: Math.min(a.y, b.y) + (horiz ? -7 : 6), width: horiz ? len - 12 : 14, height: horiz ? 14 : len - 12, cursor: horiz ? "ns-resize" : "ew-resize" }}
-                onPointerDown={(e) => startSegDrag(j, e)}
-              />
-            );
-          })}
           <PipeDot edgeId={props.id} x={lx} y={ly - 18} selected={props.selected} onDrop={props.data?.onDotDrop} />
         </EdgeLabelRenderer>
       )}
