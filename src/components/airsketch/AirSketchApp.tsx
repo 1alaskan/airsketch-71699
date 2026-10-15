@@ -235,6 +235,8 @@ function Editor() {
   const color = useMemo(() => pipeColor(), []);
   // Filled in below (after `update` exists): join two pipes via a dragged pipe dot.
   const joinPipesRef = useRef<(edgeId: string, sx: number, sy: number, fx: number, fy: number) => void>(() => {});
+  const dotStartRef = useRef<(edgeId: string, fx: number, fy: number) => void>(() => {});
+  const dotTapRef = useRef<(edgeId: string, fx: number, fy: number) => void>(() => {});
   const [runCounts, setRunCounts] = useState<Record<string, number>>({});
   const reportRuns = useCallback((id: string, n: number) => setRunCounts((m) => (m[id] === n ? m : { ...m, [id]: n })), []);
   const routeRef = useRef<(edgeId: string, pts: { x: number; y: number }[]) => void>(() => {});
@@ -308,7 +310,7 @@ function Editor() {
       // other pipe there, so an arrow would point at nothing.
       const endsAtJunction = target?.type === "junction" && !diagram.nodes.find((n) => n.id === e.target)?.open;
       const { markerEnd, ...rest } = appearance;
-      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...rest, ...(endsAtJunction ? {} : { markerEnd }), data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal, route: e.route, segmentSizes: e.segmentSizes, onRuns: reportRuns, onRoute: (id: string, pts: { x: number; y: number }[]) => routeRef.current(id, pts), onMove: (id: string, dx: number, dy: number) => moveRef.current(id, dx, dy), onDotDrop: (...args: [string, number, number, number, number]) => joinPipesRef.current(...args) }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
+      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...rest, ...(endsAtJunction ? {} : { markerEnd }), data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal, route: e.route, segmentSizes: e.segmentSizes, onRuns: reportRuns, onRoute: (id: string, pts: { x: number; y: number }[]) => routeRef.current(id, pts), onMove: (id: string, dx: number, dy: number) => moveRef.current(id, dx, dy), onDotDrop: (...args: [string, number, number, number, number]) => joinPipesRef.current(...args), onDotStart: (id: string, fx: number, fy: number) => dotStartRef.current(id, fx, fy), onDotTap: (id: string, fx: number, fy: number) => dotTapRef.current(id, fx, fy) }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
     });
     // Pipes carrying nitrogen, so a dotted line grounded on one can match its colour.
     const nitrogenEdgeIds = new Set(edges.filter((e) => e.data?.nitrogen).map((e) => e.id));

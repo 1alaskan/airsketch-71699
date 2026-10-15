@@ -167,7 +167,7 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
 
 /** Draggable dot at a pipe's midpoint, like the connection dots on a card's
  *  sides: drag it onto another pipe to join the two pipes there. */
-function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number; y: number; selected?: boolean | undefined; onDrop?: ((edgeId: string, sx: number, sy: number, fx: number, fy: number) => void) | undefined }) {
+function PipeDot({ edgeId, x, y, selected, onDrop, onStart, onTap }: { edgeId: string; x: number; y: number; selected?: boolean | undefined; onDrop?: ((edgeId: string, sx: number, sy: number, fx: number, fy: number) => void) | undefined; onStart?: ((edgeId: string, fx: number, fy: number) => void) | undefined; onTap?: ((edgeId: string, fx: number, fy: number) => void) | undefined }) {
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   return (
@@ -177,13 +177,14 @@ function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number
         selected || drag ? "opacity-100" : "opacity-60 hover:opacity-100",
       )}
       style={{ transform: `translate(-50%, -50%) translate(${x + (drag?.dx ?? 0)}px, ${y + (drag?.dy ?? 0)}px)`, zIndex: 10 }}
-      title="Drag onto another pipe to join them"
+      title="Drag onto another pipe to join them, or click then click another pipe"
       onPointerDown={(e) => {
         e.stopPropagation();
         e.preventDefault();
         start.current = { x: e.clientX, y: e.clientY };
         (e.target as HTMLElement).setPointerCapture(e.pointerId);
         setDrag({ dx: 0, dy: 0 });
+        onStart?.(edgeId, x, y + 18);
       }}
       onPointerMove={(e) => {
         if (start.current) setDrag({ dx: e.clientX - start.current.x, dy: e.clientY - start.current.y });
@@ -194,6 +195,7 @@ function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number
         setDrag(null);
         // The dot sits 18px above the pipe; report the point on the pipe itself.
         if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 4) onDrop?.(edgeId, e.clientX, e.clientY, x, y + 18);
+        else if (s) onTap?.(edgeId, x, y + 18);
       }}
     >
       <div className="h-4 w-4 rounded-full border border-pipe bg-card" />
