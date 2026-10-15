@@ -636,10 +636,13 @@ function Editor() {
   const dragFrom = useRef<{ nodeId: string; handleId: string | null } | null>(null);
   // Set when a drag actually lands on a dot; otherwise the drop may be on a pipe.
   const connectedRef = useRef(false);
-  /** Find the rendered pipe path nearest to a screen point (within 24px). */
-  const nearestPipeAt = (sx: number, sy: number, excludeEdgeId?: string) => {
+  /** Find the rendered pipe path nearest to a screen point (within 40px). When
+   *  `align` is given (the dot the dragged pipe starts from), the join slides
+   *  along that pipe to line up with it so the branch meets as a square tee. */
+  const nearestPipeAt = (sx: number, sy: number, excludeEdgeId?: string, align?: { x: number; y: number }) => {
     let hit: { id: string; x: number; y: number } | null = null;
-    let best = 24;
+    let best = 40;
+    const pts: { id: string; x: number; y: number }[] = [];
     for (const el of Array.from(document.querySelectorAll<SVGGElement>(".react-flow__edge"))) {
       const id = el.getAttribute("data-id");
       const path = el.querySelector<SVGPathElement>(".react-flow__edge-path");
@@ -647,14 +650,30 @@ function Editor() {
       const matrix = path.getScreenCTM();
       if (!matrix) continue;
       const len = path.getTotalLength();
-      for (let i = 0; i <= 80; i++) {
-        const pt = path.getPointAtLength((len * i) / 80).matrixTransform(matrix);
+      const steps = Math.max(80, Math.ceil(len / 2));
+      for (let i = 0; i <= steps; i++) {
+        const pt = path.getPointAtLength((len * i) / steps).matrixTransform(matrix);
+        pts.push({ id, x: pt.x, y: pt.y });
         const dist = Math.hypot(pt.x - sx, pt.y - sy);
         if (dist < best) { best = dist; hit = { id, x: pt.x, y: pt.y }; }
       }
     }
+    if (hit && align) {
+      // Prefer a point on the same pipe straight across from the starting dot.
+      let snap: { id: string; x: number; y: number } | null = null;
+      let snapD = 160;
+      for (const p of pts) {
+        if (p.id !== hit.id) continue;
+        if (Math.abs(p.x - align.x) > 3 && Math.abs(p.y - align.y) > 3) continue;
+        const dd = Math.hypot(p.x - sx, p.y - sy);
+        if (dd < snapD) { snapD = dd; snap = p; }
+      }
+      if (snap) hit = snap;
+    }
     return hit;
   };
+  // Screen point where the current pipe drag started.
+  const dragStartPt = useRef<{ x: number; y: number } | null>(null);
   /** Splice a pipe union into pipe `edgeId` at flow position `fp`. Returns the junction id. */
   const spliceJunction = (d: Diagram, edgeId: string, fp: { x: number; y: number }) => {
     const e = d.edges.find((x) => x.id === edgeId);
