@@ -757,6 +757,37 @@ function Editor() {
   };
   // Screen point where the current pipe drag started.
   const dragStartPt = useRef<{ x: number; y: number } | null>(null);
+  // Live snap preview: while dragging a pipe end, ring the spot it would join and glow that pipe.
+  const [snapHint, setSnapHint] = useState<{ x: number; y: number } | null>(null);
+  const snapExclude = useRef<string | undefined>(undefined);
+  const snapActive = useRef(false);
+  const startSnap = (exclude?: string) => { snapExclude.current = exclude; snapActive.current = true; };
+  useEffect(() => {
+    let raf = 0;
+    let lit: Element | null = null;
+    const clear = () => { lit?.classList.remove("pipe-snap-target"); lit = null; setSnapHint(null); };
+    const move = (e: PointerEvent | MouseEvent | TouchEvent) => {
+      if (!snapActive.current) return;
+      const t = "touches" in e ? e.touches[0] : e;
+      if (!t) return;
+      const x = t.clientX, y = t.clientY;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const overHandle = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest?.(".react-flow__node-equipment");
+        const hit = overHandle ? null : nearestPipeAt(x, y, snapExclude.current, dragStartPt.current ?? undefined);
+        lit?.classList.remove("pipe-snap-target");
+        lit = hit ? document.querySelector(`.react-flow__edge[data-id="${CSS.escape(hit.id)}"]`) : null;
+        lit?.classList.add("pipe-snap-target");
+        setSnapHint(hit ? { x: hit.x, y: hit.y } : null);
+      });
+    };
+    const up = () => { snapActive.current = false; cancelAnimationFrame(raf); clear(); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("touchmove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("touchend", up);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("touchmove", move); window.removeEventListener("pointerup", up); window.removeEventListener("touchend", up); clear(); };
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   /** Splice a pipe union into pipe `edgeId` at flow position `fp`. Returns the junction id. */
   const spliceJunction = (d: Diagram, edgeId: string, fp: { x: number; y: number }) => {
     const e = d.edges.find((x) => x.id === edgeId);
