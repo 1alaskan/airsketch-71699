@@ -186,6 +186,9 @@ function PipeDot({ edgeId, x, y, selected, onDrop, onStart, onTap }: { edgeId: s
         setDrag({ dx: 0, dy: 0 });
         onStart?.(edgeId, x, y + 18);
       }}
+      // The dot lives inside its pipe; keep the click from selecting/cancelling on that pipe.
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
       onPointerMove={(e) => {
         if (start.current) setDrag({ dx: e.clientX - start.current.x, dy: e.clientY - start.current.y });
       }}
