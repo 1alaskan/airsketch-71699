@@ -130,7 +130,7 @@
   filter: drop-shadow(0 0 4px var(--primary));
 }
 
-/* Pipes caught by a Select area box (copy/cut targets). */
+/* Pipes caught by a box selection (copy/cut targets). */
 .react-flow__edge.pipe-box-selected .react-flow__edge-path {
   stroke: var(--primary) !important;
   stroke-width: 4px !important;
