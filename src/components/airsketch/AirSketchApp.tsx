@@ -1292,9 +1292,12 @@ function Editor() {
                   key={selEdge.id}
                   label={`${nodeName(diagram.nodes.find((n) => n.id === selEdge.source)!)} → ${nodeName(diagram.nodes.find((n) => n.id === selEdge.target)!)}`}
                   size={selEdge.size}
+                  runs={runCounts[selEdge.id] ?? 1}
+                  segmentSizes={selEdge.segmentSizes ?? []}
+                  onSegmentChange={(i, v) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { const a = [...(e.segmentSizes ?? [])]; while (a.length <= i) a.push(null); a[i] = v; e.segmentSizes = a.some((x) => x != null) ? a : undefined; } d.lastRef = selEdge.id; return d; })}
                   dashed={!!selEdge.dashed}
                   onToggleDashed={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.dashed = e.dashed ? undefined : true; return d; })}
-                  onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
+                  onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.size = size; e.segmentSizes = undefined; } d.lastRef = selEdge.id; return d; })}
                   onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.straight = true; e.route = undefined; } return d; })}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
                   onDone={() => setSel(null)}
@@ -1503,7 +1506,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
 
 const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
 
-function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
+function EdgeEditor({ label, size, runs, segmentSizes, onSegmentChange, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; runs: number; segmentSizes: (string | null)[]; onSegmentChange: (i: number, s: string | null) => void; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
   const [v, setV] = useState(size ?? "");
 
   // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
@@ -1541,6 +1544,24 @@ function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, o
           ))}
         </div>
       </div>
+      {runs > 1 && (
+        <div className="space-y-1.5">
+          <Label className="text-xs">Each straight length</Label>
+          {Array.from({ length: runs }, (_, i) => {
+            const cur = segmentSizes[i] ?? null;
+            return (
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-14 shrink-0 text-xs text-muted-foreground">Length {i + 1}</span>
+                <select className="h-7 flex-1 rounded border bg-background px-1 font-mono text-xs" value={cur ?? ""}
+                  onChange={(e) => onSegmentChange(i, e.target.value || null)}>
+                  <option value="">Same as pipe{size ? ` (${formatSize(size)})` : ""}</option>
+                  {SIZES.map((s) => <option key={s} value={s}>{formatSize(s)}</option>)}
+                </select>
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div className="flex justify-between gap-2">
         <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
