@@ -1560,8 +1560,9 @@ function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, o
           ))}
         </div>
       </div>
-      <div className="flex justify-between gap-2">
+      <div className="flex flex-wrap justify-between gap-2">
         <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
+        <Button size="sm" variant="outline" onClick={onAddEnd} title="Detach the arrow end into a small draggable dot">Add end</Button>
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
       </div>
     </div>
