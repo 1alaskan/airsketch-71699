@@ -1232,7 +1232,7 @@ function Editor() {
                   dashed={!!selEdge.dashed}
                   onToggleDashed={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.dashed = e.dashed ? undefined : true; return d; })}
                   onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
-                  onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.straight = true; } return d; })}
+                  onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.straight = true; e.route = undefined; } return d; })}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
                   onDone={() => setSel(null)}
                 />
