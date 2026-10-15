@@ -1098,7 +1098,27 @@ function Editor() {
   // selected component, a selected pipe, and a Select-area multi-selection.
   // Pipes between copied components come along; a pipe selected on its own can
   // be copied too, but it only pastes when both its components are in the copy.
-  const clipboard = useRef<{ nodes: DNode[]; edges: DEdge[] }>({ nodes: [], edges: [] });
+  const clipboard = useRef<{ nodes: DNode[]; edges: DEdge[]; ends: Record<string, [{ x: number; y: number }, { x: number; y: number }]> }>({ nodes: [], edges: [], ends: {} });
+  // Pipes caught by the last Select area box (pipes aren't React Flow selectable by box).
+  const boxEdges = useRef<string[]>([]);
+  const boxStart = useRef<{ x: number; y: number } | null>(null);
+  const edgePathPoints = (id: string, samples = 40) => {
+    const path = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"] path.react-flow__edge-path`)
+      ?? document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"] path`);
+    const m = path?.getScreenCTM();
+    if (!path || !m) return [];
+    const len = path.getTotalLength();
+    return Array.from({ length: samples + 1 }, (_, i) => {
+      const p = path.getPointAtLength((len * i) / samples);
+      return { x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f };
+    });
+  };
+  const edgesInRect = (r: { x1: number; y1: number; x2: number; y2: number }) =>
+    h.ref.current.edges.filter((e) => edgePathPoints(e.id).some((p) => p.x >= r.x1 && p.x <= r.x2 && p.y >= r.y1 && p.y <= r.y2)).map((e) => e.id);
+  const markBoxEdges = (ids: string[]) => {
+    document.querySelectorAll(".pipe-box-selected").forEach((el) => el.classList.remove("pipe-box-selected"));
+    for (const id of ids) document.querySelector(`.react-flow__edge[data-id="${CSS.escape(id)}"]`)?.classList.add("pipe-box-selected");
+  };
   // Last click on empty canvas: the spot where Ctrl+V drops the pasted copies.
   const pasteAt = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
@@ -1116,10 +1136,16 @@ function Editor() {
         // every pipe whose two components are both being copied
         const edgeIds = new Set(rf.getEdges().filter((e2) => e2.selected).map((e2) => e2.id));
         if (sel?.kind === "edge") edgeIds.add(sel.id);
+        for (const id of boxEdges.current) edgeIds.add(id);
         const edges = h.ref.current.edges.filter((e2) => edgeIds.has(e2.id) || (ids.has(e2.source) && ids.has(e2.target)));
         if (!nodes.length && !edges.length) return;
         e.preventDefault();
-        clipboard.current = structuredClone({ nodes, edges });
+        const ends: Record<string, [{ x: number; y: number }, { x: number; y: number }]> = {};
+        for (const e2 of edges) {
+          const pts = edgePathPoints(e2.id, 1);
+          if (pts.length === 2) ends[e2.id] = [rf.screenToFlowPosition(pts[0]!), rf.screenToFlowPosition(pts[1]!)];
+        }
+        clipboard.current = structuredClone({ nodes, edges, ends });
         const what = [
           nodes.length ? `${nodes.length} component${nodes.length > 1 ? "s" : ""}` : "",
           edges.length ? `${edges.length} pipe${edges.length > 1 ? "s" : ""}` : "",
@@ -1133,6 +1159,7 @@ function Editor() {
           out.edges = out.edges.filter((e2) => !edgeIds.has(e2.id) || !gone.has(e2.id));
           h.commit(out);
           setSel(null);
+          boxEdges.current = []; markBoxEdges([]);
           rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false })));
           rf.setEdges(rf.getEdges().map((e2) => ({ ...e2, selected: false })));
           toast(`Cut ${what} — Ctrl+V to paste`);
@@ -1140,22 +1167,25 @@ function Editor() {
           toast(`Copied ${what} — Ctrl+V to paste`);
         }
       } else if (key === "v") {
-        const { nodes: srcs, edges: srcEdges } = clipboard.current;
-        if (!srcs.length) return;
+        const { nodes: srcs, edges: srcEdges, ends } = clipboard.current;
+        if (!srcs.length && !srcEdges.length) return;
         e.preventDefault();
         const d = structuredClone(h.ref.current);
         const layoutPos = computeLayout(d).pos;
         const bases = srcs.map((src) => src.x !== undefined
           ? { x: src.x, y: src.y ?? 0 }
           : layoutPos.get(src.id) ?? { x: 0, y: 0 });
+        // Pipe ends without a copied component become loose ends of the pasted pipe.
+        const loose = Object.values(ends).flat();
+        const all = [...bases, ...loose];
         // Drop at the last clicked canvas spot if there is one; otherwise next
         // to the originals. The group's top-left corner lands on the click.
         const anchor = pasteAt.current ?? {
-          x: Math.min(...bases.map((b) => b.x)) + 40,
-          y: Math.min(...bases.map((b) => b.y)) + 40,
+          x: Math.min(...all.map((b) => b.x)) + 40,
+          y: Math.min(...all.map((b) => b.y)) + 40,
         };
-        const minX = Math.min(...bases.map((b) => b.x));
-        const minY = Math.min(...bases.map((b) => b.y));
+        const minX = Math.min(...all.map((b) => b.x));
+        const minY = Math.min(...all.map((b) => b.y));
         const idMap = new Map<string, string>();
         const newIds: string[] = [];
         srcs.forEach((src, i) => {
@@ -1166,16 +1196,29 @@ function Editor() {
           newIds.push(id);
         });
         // recreate the copied pipes between the pasted components
+        const looseEnd = (p: { x: number; y: number } | undefined) => {
+          if (!p) return undefined;
+          const id = `n${d.seq++}`;
+          d.nodes.push({ id, type: "junction", model: null, label: "", notes: "", locked: true, open: true, x: anchor.x + (p.x - minX) - 7, y: anchor.y + (p.y - minY) - 7 });
+          return id;
+        };
+        let pastedPipes = 0;
         for (const e2 of srcEdges) {
-          const source = idMap.get(e2.source);
-          const target = idMap.get(e2.target);
+          const end = ends[e2.id];
+          const source = idMap.get(e2.source) ?? looseEnd(end?.[0]);
+          const target = idMap.get(e2.target) ?? looseEnd(end?.[1]);
           if (!source || !target) continue;
-          d.edges.push({ ...structuredClone(e2), id: `e${d.seq++}`, source, target });
+          const fresh: DEdge = { ...structuredClone(e2), id: `e${d.seq++}`, source, target, route: undefined };
+          if (!idMap.has(e2.source)) fresh.sourceHandle = "s1";
+          if (!idMap.has(e2.target)) fresh.targetHandle = "t1";
+          d.edges.push(fresh);
+          d.lastRef = fresh.id;
+          pastedPipes++;
         }
         pasteAt.current = null;
-        d.lastRef = newIds[newIds.length - 1]!;
+        if (newIds.length) d.lastRef = newIds[newIds.length - 1]!;
         h.commit(renumber(d));
-        setSel(newIds.length === 1 ? { kind: "node", id: newIds[0]! } : null);
+        setSel(newIds.length === 1 ? { kind: "node", id: newIds[0]! } : !newIds.length && pastedPipes === 1 && d.lastRef ? { kind: "edge", id: d.lastRef } : null);
       }
     };
     window.addEventListener("keydown", k);
@@ -1270,32 +1313,45 @@ function Editor() {
                 if (e.id !== j.edgeId) joinPipesRef.current(j.edgeId, ev.clientX, ev.clientY, j.fx, j.fy);
                 return;
               }
-              if (!eraseMode && !e.id.startsWith("__")) setSel({ kind: "edge", id: e.id });
+              if (e.id.startsWith("__")) return;
+              if (eraseMode) {
+                update((d) => ({ ...d, edges: d.edges.filter((x) => x.id !== e.id) }));
+                toast("Pipe deleted. Undo to restore.");
+                return;
+              }
+              setSel({ kind: "edge", id: e.id });
             }}
             onPaneClick={(e) => {
-              if (joinFromRef.current?.click) { setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null); document.querySelectorAll(".pipe-snap-target").forEach((el) => el.classList.remove("pipe-snap-target")); return; } pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); setSel(null); setAddingFrom(null); setLineSel(null); }}
+              if (joinFromRef.current?.click) { setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null); document.querySelectorAll(".pipe-snap-target").forEach((el) => el.classList.remove("pipe-snap-target")); return; } pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); boxEdges.current = []; markBoxEdges([]); setSel(null); setAddingFrom(null); setLineSel(null); }}
             selectionOnDrag={eraseMode || selectMode}
             panOnDrag={!eraseMode && !selectMode}
             nodesDraggable={!eraseMode}
             selectionKeyCode="Shift"
             multiSelectionKeyCode={["Meta", "Control"]}
             onSelectionChange={({ nodes }) => { eraseSel.current = nodes.map((n) => n.id).filter((id) => !id.startsWith("__")); }}
-            onSelectionEnd={() => {
+            onSelectionStart={(ev) => { boxStart.current = { x: ev.clientX, y: ev.clientY }; }}
+            onSelectionEnd={(ev) => {
               const ids = eraseSel.current;
+              const st = boxStart.current;
+              boxStart.current = null;
+              const pipes = st ? edgesInRect({ x1: Math.min(st.x, ev.clientX), y1: Math.min(st.y, ev.clientY), x2: Math.max(st.x, ev.clientX), y2: Math.max(st.y, ev.clientY) }) : [];
               if (eraseMode) {
                 eraseSel.current = [];
-                if (!ids.length) return;
-                update((d) => ids.reduce((acc, id) => removeAny(acc, id), d));
+                if (!ids.length && !pipes.length) return;
+                update((d) => { const out = ids.reduce((acc, id) => removeAny(acc, id), d); return { ...out, edges: out.edges.filter((x) => !pipes.includes(x.id)) }; });
                 setSel(null);
                 // One erase does the job: leave erase mode so the Done erasing button goes away.
                 setEraseMode(false);
                 rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false })));
-                toast(`Deleted ${ids.length} item${ids.length > 1 ? "s" : ""}. Undo to restore.`);
+                const count = ids.length + pipes.length;
+                toast(`Deleted ${count} item${count > 1 ? "s" : ""}. Undo to restore.`);
                 return;
               }
+              boxEdges.current = pipes;
+              markBoxEdges(pipes);
               // One box does the job: flip the button back to "Select area", but keep the
               // items highlighted so any one of them can still drag the whole group.
-              if (selectMode && ids.length) setSelectMode(false);
+              if (selectMode && (ids.length || pipes.length)) setSelectMode(false);
             }}
             deleteKeyCode={["Backspace", "Delete"]}
             onNodesDelete={(deleted) => {
