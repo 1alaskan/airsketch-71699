@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  BoxSelect, Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Save, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
+  Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Save, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -112,7 +112,6 @@ function Editor() {
   const { diagram } = h;
   const rf = useReactFlow();
   const [eraseMode, setEraseMode] = useState(false);
-  const [selectMode, setSelectMode] = useState(false);
   // Whether the number badges show on the cards. Numbers keep counting either
   // way, so "add a tank after component 6" still works with the badges hidden.
   const [showNums, setShowNums] = useState(true);
@@ -1106,11 +1105,11 @@ function Editor() {
   }, [h]);
 
   // Ctrl/Cmd+C copies, Ctrl/Cmd+X cuts, Ctrl/Cmd+V pastes. Works for a single
-  // selected component, a selected pipe, and a Select-area multi-selection.
+  // selected component, a selected pipe, and a shift-dragged box multi-selection.
   // Pipes between copied components come along; a pipe selected on its own can
   // be copied too, but it only pastes when both its components are in the copy.
   const clipboard = useRef<{ nodes: DNode[]; edges: DEdge[]; ends: Record<string, [{ x: number; y: number }, { x: number; y: number }]> }>({ nodes: [], edges: [], ends: {} });
-  // Pipes caught by the last Select area box (pipes aren't React Flow selectable by box).
+  // Pipes caught by the last box selection (pipes aren't React Flow selectable by box).
   const boxEdges = useRef<string[]>([]);
   const boxStart = useRef<{ x: number; y: number } | null>(null);
   const edgePathPoints = (id: string, samples = 40) => {
@@ -1139,11 +1138,11 @@ function Editor() {
       if (!(e.metaKey || e.ctrlKey)) return;
       const key = e.key.toLowerCase();
       if (key === "c" || key === "x") {
-        // everything highlighted via Select area, plus the panel-selected node
+        // everything highlighted via a box selection, plus the panel-selected node
         const ids = new Set(rf.getNodes().filter((n) => n.selected && !n.id.startsWith("__")).map((n) => n.id));
         if (sel?.kind === "node") ids.add(sel.id);
         const nodes = h.ref.current.nodes.filter((x) => ids.has(x.id));
-        // pipes: ones highlighted via Select area, the panel-selected pipe, and
+        // pipes: ones highlighted via a box selection, the panel-selected pipe, and
         // every pipe whose two components are both being copied
         const edgeIds = new Set(rf.getEdges().filter((e2) => e2.selected).map((e2) => e2.id));
         if (sel?.kind === "edge") edgeIds.add(sel.id);
@@ -1295,7 +1294,7 @@ function Editor() {
         {/* Canvas */}
         <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]">
           <ReactFlow
-            className={cn(!dragging && "rf-auto", (eraseMode || selectMode) && "cursor-crosshair")}
+            className={cn(!dragging && "rf-auto", eraseMode && "cursor-crosshair")}
             nodes={rfNodes}
             edges={built.edges}
             nodeTypes={nodeTypes}
@@ -1334,8 +1333,8 @@ function Editor() {
             }}
             onPaneClick={(e) => {
               if (joinFromRef.current?.click) { setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null); document.querySelectorAll(".pipe-snap-target").forEach((el) => el.classList.remove("pipe-snap-target")); return; } pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); boxEdges.current = []; markBoxEdges([]); setSel(null); setAddingFrom(null); setLineSel(null); }}
-            selectionOnDrag={eraseMode || selectMode}
-            panOnDrag={!eraseMode && !selectMode}
+            selectionOnDrag={eraseMode}
+            panOnDrag={!eraseMode}
             nodesDraggable={!eraseMode}
             selectionKeyCode="Shift"
             multiSelectionKeyCode={["Meta", "Control"]}
@@ -1360,9 +1359,6 @@ function Editor() {
               }
               boxEdges.current = pipes;
               markBoxEdges(pipes);
-              // One box does the job: flip the button back to "Select area", but keep the
-              // items highlighted so any one of them can still drag the whole group.
-              if (selectMode && (ids.length || pipes.length)) setSelectMode(false);
             }}
             deleteKeyCode={["Backspace", "Delete"]}
             onNodesDelete={(deleted) => {
@@ -1411,21 +1407,13 @@ function Editor() {
               <Minus className="[stroke-dasharray:3_3]" /> Dotted line
             </Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={addText}><Type /> Text</Button>
-            <Button size="sm" variant={selectMode ? "default" : "secondary"} className="shadow-sm" onClick={() => { const off = selectMode; setSelectMode(!off); setEraseMode(false); if (off) rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false }))); }} aria-pressed={selectMode}>
-              <BoxSelect /> {selectMode ? "Done selecting" : "Select area"}
-            </Button>
-            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => { setEraseMode((v) => !v); setSelectMode(false); rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false }))); }} aria-pressed={eraseMode}>
+            <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => { setEraseMode((v) => !v); rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false }))); }} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
             </Button>
           </div>
           {eraseMode && (
             <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
               Drag a box over equipment to delete it
-            </div>
-          )}
-          {selectMode && (
-            <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
-              Drag a box over items to highlight them, then drag any one to move the group
             </div>
           )}
 
