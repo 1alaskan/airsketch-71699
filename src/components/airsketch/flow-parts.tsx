@@ -60,7 +60,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onMove?: (edgeId: string, dx: number, dy: number) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
@@ -257,6 +257,8 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   // A pipe union is an invisible join, not a card: routes must run to the join
   // itself, and no pipe should steer around something it can't see.
   const sUnion = sNode?.type === "junction";
+  const isOpen = (n: typeof sNode) => !!(n?.data as { node?: DNode } | undefined)?.node?.open;
+  const bothOpen = isOpen(sNode) && isOpen(tNode);
   const tUnion = tNode?.type === "junction";
   const joinPoint = (x: number, y: number): Box => ({ x: x - 1, y: y - 1, w: 2, h: 2 });
   const sBox = sUnion ? joinPoint(props.sourceX, props.sourceY) : boxOf(sNode);
@@ -319,6 +321,18 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   if (drag || (saved && saved.length >= 2)) [path, lx, ly] = polyPath(pts);
   const startSegDrag = (i: number, e: React.PointerEvent<Element>) => {
     e.stopPropagation(); e.preventDefault();
+    if (bothOpen) {
+      // A pipe with two loose ends moves as one piece when its body is dragged.
+      const base0 = pts.map((p) => ({ ...p }));
+      const sx0 = e.clientX, sy0 = e.clientY;
+      let ddx = 0, ddy = 0;
+      const el0 = e.currentTarget as Element;
+      el0.setPointerCapture(e.pointerId);
+      const mv = (ev: Event) => { const pe = ev as PointerEvent; ddx = (pe.clientX - sx0) / zoom; ddy = (pe.clientY - sy0) / zoom; setDrag(base0.map((p) => ({ x: p.x + ddx, y: p.y + ddy }))); };
+      const up0 = () => { el0.removeEventListener("pointermove", mv); el0.removeEventListener("pointerup", up0); setDrag(null); if (Math.abs(ddx) + Math.abs(ddy) > 1) props.data?.onMove?.(props.id, ddx, ddy); };
+      el0.addEventListener("pointermove", mv); el0.addEventListener("pointerup", up0);
+      return;
+    }
     const base = pts.map((p) => ({ ...p }));
     const horiz = Math.abs(base[i]!.y - base[i + 1]!.y) < 0.5;
     // Moving an end run would pull the pipe off its dot: add a short stub first.
@@ -375,9 +389,9 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
             x1={horiz ? sh(a.x, b.x) : a.x} y1={horiz ? a.y : sh(a.y, b.y)}
             x2={horiz ? sh(b.x, a.x) : b.x} y2={horiz ? b.y : sh(b.y, a.y)}
             stroke="transparent" strokeWidth={14}
-            style={{ pointerEvents: "stroke", cursor: horiz ? "ns-resize" : "ew-resize" }}
+            style={{ pointerEvents: "stroke", cursor: bothOpen ? "move" : horiz ? "ns-resize" : "ew-resize" }}
             onPointerDown={(e) => startSegDrag(j, e)}
-          ><title>Drag to slide this section</title></line>
+          ><title>{bothOpen ? "Drag to move this pipe" : "Drag to slide this section"}</title></line>
         );
       })}
       {(
