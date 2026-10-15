@@ -1522,7 +1522,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
 
 const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
 
-function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
+function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten, onAddEnd }: { label: string; size: string | null; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void; onAddEnd: () => void }) {
   const [v, setV] = useState(size ?? "");
 
   // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
