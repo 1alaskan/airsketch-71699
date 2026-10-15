@@ -812,6 +812,13 @@ function Editor() {
   const spliceJunction = (d: Diagram, edgeId: string, fp: { x: number; y: number }) => {
     const e = d.edges.find((x) => x.id === edgeId);
     if (!e) return null;
+    // Splitting a pipe changes the flow graph; pin every auto-placed card where
+    // it is drawn now so the join never reshuffles the equipment.
+    for (const n of d.nodes) {
+      if (n.locked) continue;
+      const live = rf.getNode(n.id);
+      if (live) { n.x = live.position.x; n.y = live.position.y; n.locked = true; }
+    }
     const jid = `n${d.seq++}`;
     d.nodes.push({ id: jid, type: "junction", model: null, label: "", notes: "", locked: true, x: fp.x - 7, y: fp.y - 7 });
     const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
