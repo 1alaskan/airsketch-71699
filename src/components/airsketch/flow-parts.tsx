@@ -193,7 +193,8 @@ function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number
         const s = start.current;
         start.current = null;
         setDrag(null);
-        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 4) onDrop?.(edgeId, e.clientX, e.clientY, x, y);
+        // The dot sits 18px above the pipe; report the point on the pipe itself.
+        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 4) onDrop?.(edgeId, e.clientX, e.clientY, x, y + 18);
       }}
     >
       <div className="h-4 w-4 rounded-full border border-pipe bg-card" />

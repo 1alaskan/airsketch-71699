@@ -693,9 +693,14 @@ function Editor() {
   // Dragging a pipe's midpoint dot onto another pipe joins them: both pipes get
   // a pipe union at the drag start and drop points, linked by a new pipe.
   joinPipesRef.current = (edgeId, sx, sy, fx, fy) => {
-    const hit = nearestPipeAt(sx, sy, edgeId);
+    // Slide the join along the target pipe so it lines up straight with the
+    // start point: a square 90° tee, never a diagonal link.
+    const align = rf.flowToScreenPosition({ x: fx, y: fy });
+    const hit = nearestPipeAt(sx, sy, edgeId, align);
     if (!hit) return;
     const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
+    if (Math.abs(fp.x - fx) < 4) fp.x = fx;
+    if (Math.abs(fp.y - fy) < 4) fp.y = fy;
     let msg = "";
     update((d) => {
       if (hit.id === edgeId) return d;
