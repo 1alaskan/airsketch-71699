@@ -29,6 +29,8 @@ export interface DNode {
   h?: number | undefined;
   /** Compressor photo style chosen in the Equipment panel. */
   variant?: "tank-mounted" | "piston" | undefined;
+  /** Junction that is a pipe's loose, unattached end (draggable, shows a dot). */
+  open?: boolean | undefined;
 }
 
 export interface DEdge {

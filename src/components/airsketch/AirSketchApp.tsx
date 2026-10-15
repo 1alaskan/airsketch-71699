@@ -236,7 +236,7 @@ function Editor() {
       type: n.type === "junction" ? "junction" : "equipment",
       // A pipe union is plumbing, not an item: it can't be clicked, dragged,
       // box-selected or copied — only the pipes running through it can.
-      ...(n.type === "junction" ? { selectable: false, draggable: false } : {}),
+      ...(n.type === "junction" && !n.open ? { selectable: false, draggable: false } : {}),
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
       data: { node: n, num: showNums ? n.num ?? i + 1 : undefined },
       className: cn(addingFrom === n.id && "adding-from", sel?.kind === "edge" && diagram.edges.some((e) => e.id === sel.id && (e.source === n.id || e.target === n.id)) && "pipe-end-edit"),
@@ -295,7 +295,7 @@ function Editor() {
       }
       // A pipe that ends at a pipe union gets no arrowhead — it simply meets the
       // other pipe there, so an arrow would point at nothing.
-      const endsAtJunction = target?.type === "junction";
+      const endsAtJunction = target?.type === "junction" && !diagram.nodes.find((n) => n.id === e.target)?.open;
       const { markerEnd, ...rest } = appearance;
       return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...rest, ...(endsAtJunction ? {} : { markerEnd }), data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal, onDotDrop: (...args: [string, number, number, number, number]) => joinPipesRef.current(...args) }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
     });
@@ -507,6 +507,34 @@ function Editor() {
   // manual edits
   const onDragStop = (_: unknown, node: Node, dragged: Node[] = [node]) => {
     setDragging(false);
+    const dn = h.ref.current.nodes.find((n) => n.id === node.id);
+    if (dn?.open && dragged.length <= 1) {
+      const cx = node.position.x + 7, cy = node.position.y + 7;
+      const onto = rf.getNodes().find((m) => m.id !== node.id && m.type === "equipment" && cx >= m.position.x - 10 && cx <= m.position.x + (m.measured?.width ?? 176) + 10 && cy >= m.position.y - 10 && cy <= m.position.y + (m.measured?.height ?? 168) + 10);
+      update((d) => {
+        const me = d.nodes.find((n) => n.id === node.id);
+        if (!me) return d;
+        if (!onto) { Object.assign(me, { x: node.position.x, y: node.position.y }); return d; }
+        // Weld: the loose end becomes a connection on that equipment.
+        const obox = { ...onto.position, w: onto.measured?.width ?? 176, h: onto.measured?.height ?? 168 };
+        for (const e of d.edges) {
+          if (e.target === me.id) {
+            const other = rf.getNode(e.source);
+            const ob = other ? { ...other.position, w: other.measured?.width ?? 176, h: other.measured?.height ?? 168 } : obox;
+            e.target = onto.id; e.targetHandle = facingHandle(obox, ob, false); e.userHandles = true;
+          }
+          if (e.source === me.id) {
+            const other = rf.getNode(e.target);
+            const ob = other ? { ...other.position, w: other.measured?.width ?? 176, h: other.measured?.height ?? 168 } : obox;
+            e.source = onto.id; e.sourceHandle = facingHandle(obox, ob, true); e.userHandles = true;
+          }
+        }
+        d.edges = d.edges.filter((e) => e.source !== e.target);
+        d.nodes = d.nodes.filter((n) => n.id !== me.id);
+        return d;
+      });
+      return;
+    }
     // Group drag: save every moved item at its new spot together, so nothing snaps back.
     if (dragged.length > 1) {
       const moved = new Set(dragged.map((m) => m.id));
@@ -729,6 +757,7 @@ function Editor() {
     update((d) => {
       // Parallel pipes are allowed: any number of edges may run between the same pair,
       // each on exactly the dots it was dragged between.
+      for (const n of d.nodes) if (n.open && (n.id === c.source || n.id === c.target)) n.open = undefined;
       newId = `e${d.seq++}`;
       d.edges.push({
         id: newId,
@@ -778,7 +807,31 @@ function Editor() {
     if (landed || !from) return;
     const p = eventPoint(event);
     const hit = nearestPipeAt(p.x, p.y, undefined, dragStartPt.current ?? undefined);
-    if (!hit) return;
+    if (!hit) {
+      // Released on open canvas: leave a loose pipe end there, squared up with the start.
+      const fp = rf.screenToFlowPosition(p);
+      if (dragStartPt.current) {
+        const sp = rf.screenToFlowPosition(dragStartPt.current);
+        if (Math.abs(fp.x - sp.x) > Math.abs(fp.y - sp.y)) fp.y = sp.y; else fp.x = sp.x;
+      }
+      let newId = "";
+      update((d) => {
+        if (!d.nodes.some((n) => n.id === from.nodeId)) return d;
+        const src = d.nodes.find((n) => n.id === from.nodeId);
+        if (src?.open) src.open = undefined;
+        const jid = `n${d.seq++}`;
+        d.nodes.push({ id: jid, type: "junction", model: null, label: "", notes: "", locked: true, open: true, x: fp.x - 7, y: fp.y - 7 });
+        const srcNode = rf.getNode(from.nodeId);
+        const sbox = srcNode ? { ...srcNode.position, w: srcNode.measured?.width ?? srcNode.width ?? 176, h: srcNode.measured?.height ?? srcNode.height ?? 168 } : { x: fp.x, y: fp.y, w: 14, h: 14 };
+        const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
+        newId = `e${d.seq++}`;
+        d.edges.push({ id: newId, source: from.nodeId, target: jid, size: null, sourceHandle: src?.type === "junction" ? facingHandle(sbox, jbox, true) : toSourceHandle(from.handleId ?? "s1"), targetHandle: facingHandle(jbox, sbox, false), userHandles: true, orthogonal: true });
+        d.lastRef = newId;
+        return d;
+      });
+      if (newId) setSel({ kind: "edge", id: newId });
+      return;
+    }
     const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
     let msg = "";
     update((d) => {

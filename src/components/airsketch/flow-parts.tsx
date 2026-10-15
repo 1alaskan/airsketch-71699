@@ -313,7 +313,8 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
  *  only mark on the drawing. Every dot sits on the same point (the union), and each
  *  is a pin rather than a disc, so pipe ends land on the union instead of stopping
  *  short of it and leaving a gap where the dot used to be. */
-export function JunctionNode() {
+export function JunctionNode({ data }: NodeProps<Node<{ node?: DNode }>>) {
+  const open = !!data?.node?.open;
   const at = {
     left: "50%",
     top: "50%",
@@ -325,6 +326,7 @@ export function JunctionNode() {
   } as const;
   return (
     <div className="relative h-3.5 w-3.5">
+      {open && <div className="absolute inset-0 rounded-full border-2 border-primary/60 bg-transparent" title="Loose pipe end — drag to move, drag from it to extend" />}
       <Handle id="t1" type="target" position={Position.Left} style={at} />
       <Handle id="ls1" type="source" position={Position.Left} style={at} />
       <Handle id="s1" type="source" position={Position.Right} style={at} />
