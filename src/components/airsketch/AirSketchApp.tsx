@@ -228,6 +228,7 @@ function Editor() {
   const color = useMemo(() => pipeColor(), []);
   // Filled in below (after `update` exists): join two pipes via a dragged pipe dot.
   const joinPipesRef = useRef<(edgeId: string, sx: number, sy: number, fx: number, fy: number) => void>(() => {});
+  const routeRef = useRef<(edgeId: string, pts: { x: number; y: number }[]) => void>(() => {});
   const nitrogenColor = useMemo(() => pipeColor("--pipe-nitrogen"), []);
   const built = useMemo(() => {
     const { pos } = computeLayout(diagram);
@@ -297,7 +298,7 @@ function Editor() {
       // other pipe there, so an arrow would point at nothing.
       const endsAtJunction = target?.type === "junction" && !diagram.nodes.find((n) => n.id === e.target)?.open;
       const { markerEnd, ...rest } = appearance;
-      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...rest, ...(endsAtJunction ? {} : { markerEnd }), data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal, onDotDrop: (...args: [string, number, number, number, number]) => joinPipesRef.current(...args) }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
+      return { id: e.id, source: e.source, target: e.target, sourceHandle, targetHandle, type: "pipe" as const, ...rest, ...(endsAtJunction ? {} : { markerEnd }), data: { size: e.size, dashed: !!e.dashed, nitrogen: appearance.nitrogen, offset, straight: !!e.straight, orthogonal: !!e.orthogonal, route: e.route, onRoute: (id: string, pts: { x: number; y: number }[]) => routeRef.current(id, pts), onDotDrop: (...args: [string, number, number, number, number]) => joinPipesRef.current(...args) }, selected: sel?.kind === "edge" && sel.id === e.id, reconnectable: sel?.kind === "edge" && sel.id === e.id };
     });
     // Pipes carrying nitrogen, so a dotted line grounded on one can match its colour.
     const nitrogenEdgeIds = new Set(edges.filter((e) => e.data?.nitrogen).map((e) => e.id));
@@ -718,6 +719,12 @@ function Editor() {
     d.edges.push({ id: `e${d.seq++}`, source: jid, target: e.target, size: e.size, sourceHandle: facingHandle(jbox, boxFor(e.target), true), targetHandle: e.targetHandle ?? "t1", orthogonal: true });
     return jid;
   };
+  // Dragging one straight section of a pipe saves the pipe's hand-shaped route.
+  routeRef.current = (edgeId, pts) => update((d) => {
+    const e = d.edges.find((x) => x.id === edgeId);
+    if (e) { e.route = pts; e.straight = false; }
+    return d;
+  });
   // Dragging a pipe's midpoint dot onto another pipe joins them: both pipes get
   // a pipe union at the drag start and drop points, linked by a new pipe.
   joinPipesRef.current = (edgeId, sx, sy, fx, fy) => {

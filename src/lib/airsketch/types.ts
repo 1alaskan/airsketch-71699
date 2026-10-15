@@ -43,6 +43,8 @@ export interface DEdge {
   straight?: boolean | undefined;
   /** Split pipes use only horizontal/vertical runs, never diagonal lanes. */
   orthogonal?: boolean | undefined;
+  /** Hand-shaped square route (corner points, ends re-pinned to live dots). */
+  route?: { x: number; y: number }[] | undefined;
   /** Dotted line (e.g. signal/control or future line) instead of a solid pipe. */
   dashed?: boolean | undefined;
   /** The user picked these exact connection dots by hand; never re-aim them on drag. */
