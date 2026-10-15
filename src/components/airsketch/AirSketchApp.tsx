@@ -636,10 +636,13 @@ function Editor() {
   const dragFrom = useRef<{ nodeId: string; handleId: string | null } | null>(null);
   // Set when a drag actually lands on a dot; otherwise the drop may be on a pipe.
   const connectedRef = useRef(false);
-  /** Find the rendered pipe path nearest to a screen point (within 24px). */
-  const nearestPipeAt = (sx: number, sy: number, excludeEdgeId?: string) => {
+  /** Find the rendered pipe path nearest to a screen point (within 40px). When
+   *  `align` is given (the dot the dragged pipe starts from), the join slides
+   *  along that pipe to line up with it so the branch meets as a square tee. */
+  const nearestPipeAt = (sx: number, sy: number, excludeEdgeId?: string, align?: { x: number; y: number }) => {
     let hit: { id: string; x: number; y: number } | null = null;
-    let best = 24;
+    let best = 40;
+    const pts: { id: string; x: number; y: number }[] = [];
     for (const el of Array.from(document.querySelectorAll<SVGGElement>(".react-flow__edge"))) {
       const id = el.getAttribute("data-id");
       const path = el.querySelector<SVGPathElement>(".react-flow__edge-path");
@@ -647,14 +650,30 @@ function Editor() {
       const matrix = path.getScreenCTM();
       if (!matrix) continue;
       const len = path.getTotalLength();
-      for (let i = 0; i <= 80; i++) {
-        const pt = path.getPointAtLength((len * i) / 80).matrixTransform(matrix);
+      const steps = Math.max(80, Math.ceil(len / 2));
+      for (let i = 0; i <= steps; i++) {
+        const pt = path.getPointAtLength((len * i) / steps).matrixTransform(matrix);
+        pts.push({ id, x: pt.x, y: pt.y });
         const dist = Math.hypot(pt.x - sx, pt.y - sy);
         if (dist < best) { best = dist; hit = { id, x: pt.x, y: pt.y }; }
       }
     }
+    if (hit && align) {
+      // Prefer a point on the same pipe straight across from the starting dot.
+      let snap: { id: string; x: number; y: number } | null = null;
+      let snapD = 160;
+      for (const p of pts) {
+        if (p.id !== hit.id) continue;
+        if (Math.abs(p.x - align.x) > 3 && Math.abs(p.y - align.y) > 3) continue;
+        const dd = Math.hypot(p.x - sx, p.y - sy);
+        if (dd < snapD) { snapD = dd; snap = p; }
+      }
+      if (snap) hit = snap;
+    }
     return hit;
   };
+  // Screen point where the current pipe drag started.
+  const dragStartPt = useRef<{ x: number; y: number } | null>(null);
   /** Splice a pipe union into pipe `edgeId` at flow position `fp`. Returns the junction id. */
   const spliceJunction = (d: Diagram, edgeId: string, fp: { x: number; y: number }) => {
     const e = d.edges.find((x) => x.id === edgeId);
@@ -753,7 +772,7 @@ function Editor() {
     dragFrom.current = null;
     if (landed || !from) return;
     const p = eventPoint(event);
-    const hit = nearestPipeAt(p.x, p.y);
+    const hit = nearestPipeAt(p.x, p.y, undefined, dragStartPt.current ?? undefined);
     if (!hit) return;
     const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
     let msg = "";
@@ -765,7 +784,7 @@ function Editor() {
       const srcBox = (() => { const n = rf.getNode(from.nodeId); return n ? { ...n.position, w: n.measured?.width ?? n.width ?? 176, h: n.measured?.height ?? n.height ?? 168 } : { x: fp.x, y: fp.y, w: 14, h: 14 }; })();
       const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
       const newId = `e${d.seq++}`;
-      d.edges.push({ id: newId, source: from.nodeId, target: jid, size: null, sourceHandle: toSourceHandle(from.handleId ?? "s1"), targetHandle: facingHandle(jbox, srcBox, false), userHandles: true });
+      d.edges.push({ id: newId, source: from.nodeId, target: jid, size: null, sourceHandle: toSourceHandle(from.handleId ?? "s1"), targetHandle: facingHandle(jbox, srcBox, false), userHandles: true, orthogonal: true });
       d.lastRef = newId;
       msg = "Pipes joined.";
       return d;
@@ -1031,7 +1050,7 @@ function Editor() {
             onNodesChange={onNodesChange}
             onNodeDragStart={() => setDragging(true)}
             onNodeDragStop={onDragStop}
-            onConnectStart={(_, p) => { connectedRef.current = false; dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
+            onConnectStart={(ev, p) => { connectedRef.current = false; { const t = ev && "touches" in ev ? ev.touches[0] : (ev as MouseEvent | null); const hEl = (ev?.target as HTMLElement | null)?.closest?.(".react-flow__handle"); const r = hEl?.getBoundingClientRect(); dragStartPt.current = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : t ? { x: t.clientX, y: t.clientY } : null; } dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
             onConnect={onConnect}
             onConnectEnd={onConnectEnd}
             onReconnect={onReconnect}
