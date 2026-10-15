@@ -60,7 +60,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onMove?: (edgeId: string, dx: number, dy: number) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; segmentSizes?: (string | null)[] | undefined; onRuns?: (edgeId: string, n: number) => void; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onMove?: (edgeId: string, dx: number, dy: number) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
