@@ -360,6 +360,13 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
   };
   const size = props.data?.size ?? null;
+  // Straight runs of the drawn pipe (start → end), each may carry its own diameter.
+  const runs = pts.slice(1).map((p, i) => ({ a: pts[i]!, b: p })).filter((r) => Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y) > 0.5);
+  const runCount = runs.length;
+  const onRuns = props.data?.onRuns;
+  useEffect(() => { onRuns?.(props.id, runCount); }, [onRuns, props.id, runCount]);
+  const segSizes = props.data?.segmentSizes;
+  const multi = runCount > 1 && !!segSizes?.some((s) => s != null && s !== size);
   return (
     <>
       <BaseEdge
