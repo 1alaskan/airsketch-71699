@@ -190,6 +190,13 @@ function Editor() {
     h.reset(d);
   };
   const saveCurrent = () => upsert(library, currentId, h.ref.current);
+  // Explicit save to My diagrams (diagrams also autosave).
+  const saveNow = () => {
+    const next = saveCurrent();
+    writeLibrary(next);
+    setLibrary(next);
+    toast.success(`Saved "${h.ref.current.title || "Untitled system"}"`);
+  };
   const openDiagram = (id: string) => {
     if (id === currentId) return setLibOpen(false);
     const list = saveCurrent();
