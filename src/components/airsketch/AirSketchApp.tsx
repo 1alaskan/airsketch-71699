@@ -374,6 +374,26 @@ function Editor() {
     setSel({ kind: "edge", id });
     toast("Pipe added — drag either end onto equipment or another pipe.");
   };
+  // Add a small draggable loose end at a pipe's arrow end: the pipe detaches
+  // from whatever it pointed at and ends in an open junction dot instead.
+  const addPipeEnd = (edgeId: string) => {
+    const d = structuredClone(h.ref.current);
+    const e = d.edges.find((x) => x.id === edgeId);
+    if (!e) return;
+    const tgt = d.nodes.find((n) => n.id === e.target);
+    if (tgt?.type === "junction" && tgt.open) { toast("That pipe already ends in a loose end."); return; }
+    const { pos } = computeLayout(d);
+    const p = tgt ? (tgt.locked && tgt.x !== undefined ? { x: tgt.x, y: tgt.y ?? 0 } : pos.get(tgt.id)) : undefined;
+    const id = `n${d.seq++}`;
+    d.nodes.push({ id, type: "junction", model: null, label: "", notes: "", locked: true, open: true, x: (p?.x ?? 0) + 60, y: p?.y ?? 0 });
+    e.target = id;
+    e.targetHandle = "t1";
+    e.userHandles = true;
+    e.orthogonal = true;
+    d.lastRef = edgeId;
+    h.commit(d);
+    toast("Loose end added — drag it onto equipment or a pipe to reattach.");
+  };
   const changeLine = useCallback((id: string, a: DLineEnd, b: DLineEnd) => {
     updateRef.current((d) => { const l = d.lines?.find((x) => x.id === id); if (l) { l.a = a; l.b = b; } return d; });
   }, []);
@@ -1294,6 +1314,7 @@ function Editor() {
                   onToggleDashed={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.dashed = e.dashed ? undefined : true; return d; })}
                   onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) e.size = size; d.lastRef = selEdge.id; return d; })}
                   onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.straight = true; e.route = undefined; } return d; })}
+                  onAddEnd={() => addPipeEnd(selEdge.id)}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
                   onDone={() => setSel(null)}
                 />
@@ -1501,7 +1522,7 @@ function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
 
 const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
 
-function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
+function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten, onAddEnd }: { label: string; size: string | null; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void; onAddEnd: () => void }) {
   const [v, setV] = useState(size ?? "");
 
   // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
@@ -1539,8 +1560,9 @@ function EdgeEditor({ label, size, dashed, onToggleDashed, onChange, onDelete, o
           ))}
         </div>
       </div>
-      <div className="flex justify-between gap-2">
+      <div className="flex flex-wrap justify-between gap-2">
         <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
+        <Button size="sm" variant="outline" onClick={onAddEnd} title="Detach the arrow end into a small draggable dot">Add end</Button>
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
       </div>
     </div>
