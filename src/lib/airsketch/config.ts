@@ -126,6 +126,13 @@ export const PHOTO_RULES: PhotoRule[] = [
     tall: true,
   },
   {
+    rule: "A compressor always shows the compressor photo, even with no model and no other hint.",
+    match: /^compressor$/i,
+    image: "/equipment/g.png",
+    where: "type",
+  },
+
+  {
     rule: "Anything needle valve, however a voice transcript spells it, uses the needle valve photo.",
     match: /\b(?:needle|needel|neeldle|nedle|needl|nidle|neadle)[\s\-]*valv/i,
     image: "/equipment/needle-valve.png",

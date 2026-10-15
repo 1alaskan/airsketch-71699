@@ -25,6 +25,13 @@ describe("equipment photo priority", () => {
     expect(modelImageUrl("", "piston tank mounted", "compressor")).toBe("/equipment/tank-mounted.png");
   });
 
+  it("gives a model-less compressor the compressor photo", () => {
+    expect(modelImageUrl("", "", "compressor")).toBe("/equipment/g.png");
+    expect(modelImageUrl("", "Compressor", "compressor")).toBe("/equipment/g.png");
+    expect(modelImageUrl("", "wet tank", "compressor")).toBe("/equipment/g.png");
+  });
+
+
   it("preserves the other stock photo rules", () => {
     expect(modelImageUrl("Tank", "Wet tank", "receiver")).toBe("/equipment/tank.png");
     expect(modelImageUrl("QDT", "", "filter")).toBe("/equipment/qdt.png");
