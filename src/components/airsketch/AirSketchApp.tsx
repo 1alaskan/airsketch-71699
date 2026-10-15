@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  BoxSelect, Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
+  BoxSelect, Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Save, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -190,6 +190,13 @@ function Editor() {
     h.reset(d);
   };
   const saveCurrent = () => upsert(library, currentId, h.ref.current);
+  // Explicit save to My diagrams (diagrams also autosave).
+  const saveNow = () => {
+    const next = saveCurrent();
+    writeLibrary(next);
+    setLibrary(next);
+    toast.success(`Saved "${h.ref.current.title || "Untitled system"}"`);
+  };
   const openDiagram = (id: string) => {
     if (id === currentId) return setLibOpen(false);
     const list = saveCurrent();
@@ -1086,6 +1093,7 @@ function Editor() {
         />
         <div className="flex flex-wrap items-center gap-1">
           <Button size="sm" variant="outline" onClick={() => { setLibrary(saveCurrent()); setLibOpen(true); }} aria-label="My diagrams"><FolderOpen /> <span className="hidden md:inline">Diagrams ({library.length})</span></Button>
+          <Button size="sm" variant="outline" onClick={saveNow} aria-label="Save"><Save /> <span className="hidden md:inline">Save</span></Button>
           <DiagramLibrary open={libOpen} onOpenChange={setLibOpen} list={library} currentId={currentId} onOpen={openDiagram} onNew={newDiagram} onDuplicate={duplicateDiagram} onDelete={deleteDiagram} />
           <Button size="sm" variant="ghost" onClick={h.undo} disabled={!h.canUndo} aria-label="Undo"><Undo2 /> <span className="hidden lg:inline">Undo</span></Button>
           <Button size="sm" variant="ghost" onClick={h.redo} disabled={!h.canRedo} aria-label="Redo"><Redo2 /> <span className="hidden lg:inline">Redo</span></Button>
