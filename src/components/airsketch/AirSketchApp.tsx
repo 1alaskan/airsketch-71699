@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  BoxSelect, Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Save, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
+  Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Save, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -112,7 +112,6 @@ function Editor() {
   const { diagram } = h;
   const rf = useReactFlow();
   const [eraseMode, setEraseMode] = useState(false);
-  const [selectMode, setSelectMode] = useState(false);
   // Whether the number badges show on the cards. Numbers keep counting either
   // way, so "add a tank after component 6" still works with the badges hidden.
   const [showNums, setShowNums] = useState(true);
@@ -1106,11 +1105,11 @@ function Editor() {
   }, [h]);
 
   // Ctrl/Cmd+C copies, Ctrl/Cmd+X cuts, Ctrl/Cmd+V pastes. Works for a single
-  // selected component, a selected pipe, and a Select-area multi-selection.
+  // selected component, a selected pipe, and a shift-dragged box multi-selection.
   // Pipes between copied components come along; a pipe selected on its own can
   // be copied too, but it only pastes when both its components are in the copy.
   const clipboard = useRef<{ nodes: DNode[]; edges: DEdge[]; ends: Record<string, [{ x: number; y: number }, { x: number; y: number }]> }>({ nodes: [], edges: [], ends: {} });
-  // Pipes caught by the last Select area box (pipes aren't React Flow selectable by box).
+  // Pipes caught by the last box selection (pipes aren't React Flow selectable by box).
   const boxEdges = useRef<string[]>([]);
   const boxStart = useRef<{ x: number; y: number } | null>(null);
   const edgePathPoints = (id: string, samples = 40) => {
