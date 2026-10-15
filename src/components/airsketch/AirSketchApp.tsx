@@ -1008,7 +1008,7 @@ function Editor() {
           <div className="mx-1 h-5 w-px bg-border" />
           {/* View option, kept in the top bar so the equipment panel can never
               cover it the way it covers the canvas toolbar's last buttons. */}
-          <Button size="sm" variant={showNums ? "secondary" : "ghost"} onClick={() => { const next = !showNums; setShowNums(next); localStorage.setItem(NUMS, next ? "on" : "off"); }} aria-pressed={showNums} title="Show or hide the number badges on components">
+          <Button size="sm" variant={showNums ? "default" : "ghost"} onClick={() => { const next = !showNums; setShowNums(next); localStorage.setItem(NUMS, next ? "on" : "off"); }} aria-pressed={showNums} title="Show or hide the number badges on components">
             <ListOrdered /> <span className="hidden md:inline">Numbers</span>
           </Button>
           <Button size="sm" variant="outline" onClick={saveJson}><Download /> <span className="hidden md:inline">Save JSON</span></Button>
