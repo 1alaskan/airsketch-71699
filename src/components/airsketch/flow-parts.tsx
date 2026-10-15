@@ -60,7 +60,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; segmentSizes?: (string | null)[] | undefined; onRuns?: (edgeId: string, n: number) => void; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onMove?: (edgeId: string, dx: number, dy: number) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; segmentSizes?: (string | null)[] | undefined; onRuns?: (edgeId: string, n: number) => void; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onMove?: (edgeId: string, dx: number, dy: number) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void; onDotStart?: (edgeId: string, fx: number, fy: number) => void; onDotTap?: (edgeId: string, fx: number, fy: number) => void }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
@@ -186,6 +186,9 @@ function PipeDot({ edgeId, x, y, selected, onDrop, onStart, onTap }: { edgeId: s
         setDrag({ dx: 0, dy: 0 });
         onStart?.(edgeId, x, y + 18);
       }}
+      // The dot lives inside its pipe; keep the click from selecting/cancelling on that pipe.
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
       onPointerMove={(e) => {
         if (start.current) setDrag({ dx: e.clientX - start.current.x, dy: e.clientY - start.current.y });
       }}
@@ -421,7 +424,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
             </div>
           ))}
           {/* The join dot sits just above the size tag so neither covers the other. */}
-          <PipeDot edgeId={props.id} x={lx} y={ly - 18} selected={props.selected} onDrop={props.data?.onDotDrop} />
+          <PipeDot edgeId={props.id} x={lx} y={ly - 18} selected={props.selected} onDrop={props.data?.onDotDrop} onStart={props.data?.onDotStart} onTap={props.data?.onDotTap} />
         </EdgeLabelRenderer>
       )}
     </>
