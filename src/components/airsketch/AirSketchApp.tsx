@@ -1294,7 +1294,7 @@ function Editor() {
         {/* Canvas */}
         <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]">
           <ReactFlow
-            className={cn(!dragging && "rf-auto", (eraseMode || selectMode) && "cursor-crosshair")}
+            className={cn(!dragging && "rf-auto", eraseMode && "cursor-crosshair")}
             nodes={rfNodes}
             edges={built.edges}
             nodeTypes={nodeTypes}
@@ -1333,8 +1333,8 @@ function Editor() {
             }}
             onPaneClick={(e) => {
               if (joinFromRef.current?.click) { setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null); document.querySelectorAll(".pipe-snap-target").forEach((el) => el.classList.remove("pipe-snap-target")); return; } pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); boxEdges.current = []; markBoxEdges([]); setSel(null); setAddingFrom(null); setLineSel(null); }}
-            selectionOnDrag={eraseMode || selectMode}
-            panOnDrag={!eraseMode && !selectMode}
+            selectionOnDrag={eraseMode}
+            panOnDrag={!eraseMode}
             nodesDraggable={!eraseMode}
             selectionKeyCode="Shift"
             multiSelectionKeyCode={["Meta", "Control"]}
@@ -1359,9 +1359,6 @@ function Editor() {
               }
               boxEdges.current = pipes;
               markBoxEdges(pipes);
-              // One box does the job: flip the button back to "Select area", but keep the
-              // items highlighted so any one of them can still drag the whole group.
-              if (selectMode && (ids.length || pipes.length)) setSelectMode(false);
             }}
             deleteKeyCode={["Backspace", "Delete"]}
             onNodesDelete={(deleted) => {
