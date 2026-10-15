@@ -374,6 +374,26 @@ function Editor() {
     setSel({ kind: "edge", id });
     toast("Pipe added — drag either end onto equipment or another pipe.");
   };
+  // Add a small draggable loose end at a pipe's arrow end: the pipe detaches
+  // from whatever it pointed at and ends in an open junction dot instead.
+  const addPipeEnd = (edgeId: string) => {
+    const d = structuredClone(h.ref.current);
+    const e = d.edges.find((x) => x.id === edgeId);
+    if (!e) return;
+    const tgt = d.nodes.find((n) => n.id === e.target);
+    if (tgt?.type === "junction" && tgt.open) { toast("That pipe already ends in a loose end."); return; }
+    const { pos } = computeLayout(d);
+    const p = tgt ? (tgt.locked && tgt.x !== undefined ? { x: tgt.x, y: tgt.y ?? 0 } : pos.get(tgt.id)) : undefined;
+    const id = `n${d.seq++}`;
+    d.nodes.push({ id, type: "junction", model: null, label: "", notes: "", locked: true, open: true, x: (p?.x ?? 0) + 60, y: p?.y ?? 0 });
+    e.target = id;
+    e.targetHandle = "t1";
+    e.userHandles = true;
+    e.orthogonal = true;
+    d.lastRef = edgeId;
+    h.commit(d);
+    toast("Loose end added — drag it onto equipment or a pipe to reattach.");
+  };
   const changeLine = useCallback((id: string, a: DLineEnd, b: DLineEnd) => {
     updateRef.current((d) => { const l = d.lines?.find((x) => x.id === id); if (l) { l.a = a; l.b = b; } return d; });
   }, []);
