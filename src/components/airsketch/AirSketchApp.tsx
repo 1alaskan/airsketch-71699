@@ -1416,11 +1416,6 @@ function Editor() {
               Drag a box over equipment to delete it
             </div>
           )}
-          {selectMode && (
-            <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
-              Drag a box over items to highlight them, then drag any one to move the group
-            </div>
-          )}
 
           {diagram.nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
