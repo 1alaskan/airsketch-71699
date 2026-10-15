@@ -1093,6 +1093,7 @@ function Editor() {
         />
         <div className="flex flex-wrap items-center gap-1">
           <Button size="sm" variant="outline" onClick={() => { setLibrary(saveCurrent()); setLibOpen(true); }} aria-label="My diagrams"><FolderOpen /> <span className="hidden md:inline">Diagrams ({library.length})</span></Button>
+          <Button size="sm" variant="outline" onClick={saveNow} aria-label="Save"><Save /> <span className="hidden md:inline">Save</span></Button>
           <DiagramLibrary open={libOpen} onOpenChange={setLibOpen} list={library} currentId={currentId} onOpen={openDiagram} onNew={newDiagram} onDuplicate={duplicateDiagram} onDelete={deleteDiagram} />
           <Button size="sm" variant="ghost" onClick={h.undo} disabled={!h.canUndo} aria-label="Undo"><Undo2 /> <span className="hidden lg:inline">Undo</span></Button>
           <Button size="sm" variant="ghost" onClick={h.redo} disabled={!h.canRedo} aria-label="Redo"><Redo2 /> <span className="hidden lg:inline">Redo</span></Button>
