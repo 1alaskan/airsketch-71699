@@ -1265,7 +1265,6 @@ function Editor() {
               }
               if (!eraseMode && !e.id.startsWith("__")) setSel({ kind: "edge", id: e.id });
             }}
-            data-old-edge-click={undefined && ((_: unknown, e: { id: string }) => !eraseMode && !e.id.startsWith("__") && setSel({ kind: "edge", id: e.id })}
             onPaneClick={(e) => {
               if (joinFromRef.current?.click) { setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null); document.querySelectorAll(".pipe-snap-target").forEach((el) => el.classList.remove("pipe-snap-target")); return; } pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); setSel(null); setAddingFrom(null); setLineSel(null); }}
             selectionOnDrag={eraseMode || selectMode}
