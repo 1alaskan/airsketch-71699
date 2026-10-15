@@ -235,6 +235,8 @@ function Editor() {
   const color = useMemo(() => pipeColor(), []);
   // Filled in below (after `update` exists): join two pipes via a dragged pipe dot.
   const joinPipesRef = useRef<(edgeId: string, sx: number, sy: number, fx: number, fy: number) => void>(() => {});
+  const [runCounts, setRunCounts] = useState<Record<string, number>>({});
+  const reportRuns = useCallback((id: string, n: number) => setRunCounts((m) => (m[id] === n ? m : { ...m, [id]: n })), []);
   const routeRef = useRef<(edgeId: string, pts: { x: number; y: number }[]) => void>(() => {});
   const moveRef = useRef<(edgeId: string, dx: number, dy: number) => void>(() => {});
   const nitrogenColor = useMemo(() => pipeColor("--pipe-nitrogen"), []);
