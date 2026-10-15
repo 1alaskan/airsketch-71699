@@ -350,6 +350,29 @@ function Editor() {
     setLineSel(id);
     toast("Dotted line added — drag either end dot onto a pipe.");
   };
+  // Pipe: a standalone pipe with two loose ends, placed like a dotted line.
+  // Drag either end onto equipment, a pipe, or another loose end to snap it.
+  const addPipe = () => {
+    const d = structuredClone(h.ref.current);
+    const { pos } = computeLayout(d);
+    let maxX = 0;
+    let maxY = 0;
+    for (const n of d.nodes) {
+      const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id);
+      if (p) { maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
+    }
+    const x = d.nodes.length ? maxX + COL_W : 0;
+    const y = d.nodes.length ? maxY + 300 : 0;
+    const a = `n${d.seq++}`, b = `n${d.seq++}`, id = `e${d.seq++}`;
+    d.nodes.push({ id: a, type: "junction", model: null, label: "", notes: "", locked: true, open: true, x, y });
+    d.nodes.push({ id: b, type: "junction", model: null, label: "", notes: "", locked: true, open: true, x: x + 200, y });
+    d.edges.push({ id, source: a, target: b, size: null, sourceHandle: "s1", targetHandle: "t1", userHandles: true, orthogonal: true });
+    d.lastRef = id;
+    h.commit(d);
+    setLineSel(null);
+    setSel({ kind: "edge", id });
+    toast("Pipe added — drag either end onto equipment or another pipe.");
+  };
   const changeLine = useCallback((id: string, a: DLineEnd, b: DLineEnd) => {
     updateRef.current((d) => { const l = d.lines?.find((x) => x.id === id); if (l) { l.a = a; l.b = b; } return d; });
   }, []);
@@ -522,7 +545,28 @@ function Editor() {
       update((d) => {
         const me = d.nodes.find((n) => n.id === node.id);
         if (!me) return d;
-        if (!onto) { Object.assign(me, { x: node.position.x, y: node.position.y }); return d; }
+        if (!onto) {
+          // Snap onto another loose pipe end: the two ends become one joint.
+          const other = d.nodes.find((m) => m.id !== me.id && m.open && Math.hypot((m.x ?? 0) + 7 - cx, (m.y ?? 0) + 7 - cy) < 24);
+          let into: string | null = other?.id ?? null;
+          if (!into) {
+            // Snap onto a pipe: splice a union there.
+            const mine = d.edges.filter((e) => e.source === me.id || e.target === me.id).map((e) => e.id);
+            const sp = rf.flowToScreenPosition({ x: cx, y: cy });
+            const hit = nearestPipeAt(sp.x, sp.y, mine[0]);
+            if (hit && !mine.includes(hit.id)) into = spliceJunction(d, hit.id, rf.screenToFlowPosition({ x: hit.x, y: hit.y }));
+          }
+          if (!into) { Object.assign(me, { x: node.position.x, y: node.position.y }); return d; }
+          for (const e of d.edges) {
+            if (e.source === me.id) e.source = into;
+            if (e.target === me.id) e.target = into;
+          }
+          const j = d.nodes.find((m) => m.id === into);
+          if (j) j.open = undefined;
+          d.edges = d.edges.filter((e) => e.source !== e.target);
+          d.nodes = d.nodes.filter((n) => n.id !== me.id);
+          return d;
+        }
         // Weld: the loose end becomes a connection on that equipment.
         const obox = { ...onto.position, w: onto.measured?.width ?? 176, h: onto.measured?.height ?? 168 };
         for (const e of d.edges) {
@@ -1186,7 +1230,7 @@ function Editor() {
 
           <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Equipment</Button>
-            <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => setEdgeDialog(true)} disabled={diagram.nodes.length < 2}><Spline /> Pipe</Button>
+            <Button size="sm" variant="secondary" className="shadow-sm" onClick={addPipe} title="Add a pipe you can drag onto equipment or other pipes"><Spline /> Pipe</Button>
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={addLine} title="Add a dotted line you can attach to pipes">
               <Minus className="[stroke-dasharray:3_3]" /> Dotted line
             </Button>
