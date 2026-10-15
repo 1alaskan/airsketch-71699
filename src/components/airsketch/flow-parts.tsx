@@ -161,7 +161,6 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
           )}
         </div>
       </div>
-      {n.locked && <div className="absolute right-1 top-1 z-10 h-1.5 w-1.5 rounded-full bg-steel" title="Position locked" />}
     </div>
   );
 }
