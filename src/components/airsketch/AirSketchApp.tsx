@@ -1100,6 +1100,9 @@ function Editor() {
             <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => { setEraseMode((v) => !v); setSelectMode(false); rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false }))); }} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
             </Button>
+            <Button size="sm" variant={showNums ? "default" : "secondary"} className="shadow-sm" onClick={() => { const next = !showNums; setShowNums(next); localStorage.setItem(NUMS, next ? "on" : "off"); }} aria-pressed={showNums} title="Show or hide the number badges on components">
+              <ListOrdered /> {showNums ? "Numbers on" : "Numbers off"}
+            </Button>
           </div>
           {eraseMode && (
             <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
