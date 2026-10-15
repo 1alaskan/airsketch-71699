@@ -326,7 +326,7 @@ export function JunctionNode({ data }: NodeProps<Node<{ node?: DNode }>>) {
   } as const;
   return (
     <div className="relative h-3.5 w-3.5">
-      {open && <div className="absolute inset-0 rounded-full border-2 border-primary bg-background" title="Loose pipe end — drag to move, drag from it to extend" />}
+      {open && <div className="absolute inset-0 rounded-full border-2 border-primary/60 bg-transparent" title="Loose pipe end — drag to move, drag from it to extend" />}
       <Handle id="t1" type="target" position={Position.Left} style={at} />
       <Handle id="ls1" type="source" position={Position.Left} style={at} />
       <Handle id="s1" type="source" position={Position.Right} style={at} />
