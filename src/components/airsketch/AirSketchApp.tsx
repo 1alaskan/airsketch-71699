@@ -329,6 +329,8 @@ function Editor() {
   const updateRef = useRef(update);
   updateRef.current = update;
   // Removes equipment or text boxes by id.
+  // A loose pipe end means nothing once its pipe is gone.
+  const dropLooseEnds = (d: Diagram): Diagram => ({ ...d, nodes: d.nodes.filter((n) => !n.open || d.edges.some((e) => e.source === n.id || e.target === n.id)) });
   const removeAny = (d: Diagram, id: string) => (d.texts?.some((t) => t.id === id) ? { ...d, texts: d.texts.filter((t) => t.id !== id) } : removeNode(d, id));
   const addText = () => {
     const vp = rf.screenToFlowPosition({ x: window.innerWidth * 0.35, y: window.innerHeight * 0.35 });
@@ -1157,7 +1159,7 @@ function Editor() {
           for (const n of nodes) out = removeNode(out, n.id);
           const gone = new Set(out.edges.map((e2) => e2.id));
           out.edges = out.edges.filter((e2) => !edgeIds.has(e2.id) || !gone.has(e2.id));
-          h.commit(out);
+          h.commit(dropLooseEnds(out));
           setSel(null);
           boxEdges.current = []; markBoxEdges([]);
           rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false })));
@@ -1315,7 +1317,7 @@ function Editor() {
               }
               if (e.id.startsWith("__")) return;
               if (eraseMode) {
-                update((d) => ({ ...d, edges: d.edges.filter((x) => x.id !== e.id) }));
+                update((d) => dropLooseEnds({ ...d, edges: d.edges.filter((x) => x.id !== e.id) }));
                 toast("Pipe deleted. Undo to restore.");
                 return;
               }
@@ -1338,7 +1340,7 @@ function Editor() {
               if (eraseMode) {
                 eraseSel.current = [];
                 if (!ids.length && !pipes.length) return;
-                update((d) => { const out = ids.reduce((acc, id) => removeAny(acc, id), d); return { ...out, edges: out.edges.filter((x) => !pipes.includes(x.id)) }; });
+                update((d) => { const out = ids.reduce((acc, id) => removeAny(acc, id), d); return dropLooseEnds({ ...out, edges: out.edges.filter((x) => !pipes.includes(x.id)) }); });
                 setSel(null);
                 // One erase does the job: leave erase mode so the Done erasing button goes away.
                 setEraseMode(false);
@@ -1364,7 +1366,7 @@ function Editor() {
             onEdgesDelete={(deleted) => {
               const ids = deleted.map((e) => e.id).filter((id) => !id.startsWith("__"));
               if (!ids.length) return;
-              update((d) => ({ ...d, edges: d.edges.filter((e) => !ids.includes(e.id)) }));
+              update((d) => dropLooseEnds({ ...d, edges: d.edges.filter((e) => !ids.includes(e.id)) }));
               setSel((s) => (s && s.kind === "edge" && ids.includes(s.id) ? null : s));
               toast("Pipe deleted. Undo to restore.");
             }}
