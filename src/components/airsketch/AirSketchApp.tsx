@@ -1006,6 +1006,11 @@ function Editor() {
           <Button size="sm" variant="ghost" onClick={h.undo} disabled={!h.canUndo} aria-label="Undo"><Undo2 /> <span className="hidden lg:inline">Undo</span></Button>
           <Button size="sm" variant="ghost" onClick={h.redo} disabled={!h.canRedo} aria-label="Redo"><Redo2 /> <span className="hidden lg:inline">Redo</span></Button>
           <div className="mx-1 h-5 w-px bg-border" />
+          {/* View option, kept in the top bar so the equipment panel can never
+              cover it the way it covers the canvas toolbar's last buttons. */}
+          <Button size="sm" variant={showNums ? "secondary" : "ghost"} onClick={() => { const next = !showNums; setShowNums(next); localStorage.setItem(NUMS, next ? "on" : "off"); }} aria-pressed={showNums} title="Show or hide the number badges on components">
+            <ListOrdered /> <span className="hidden md:inline">Numbers</span>
+          </Button>
           <Button size="sm" variant="outline" onClick={saveJson}><Download /> <span className="hidden md:inline">Save JSON</span></Button>
           <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}><Upload /> <span className="hidden md:inline">Load JSON</span></Button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) loadJson(f); e.target.value = ""; }} />
@@ -1099,9 +1104,6 @@ function Editor() {
             </Button>
             <Button size="sm" variant={eraseMode ? "destructive" : "secondary"} className="shadow-sm" onClick={() => { setEraseMode((v) => !v); setSelectMode(false); rf.setNodes(rf.getNodes().map((n) => ({ ...n, selected: false }))); }} aria-pressed={eraseMode}>
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
-            </Button>
-            <Button size="sm" variant={showNums ? "default" : "secondary"} className="shadow-sm" onClick={() => { const next = !showNums; setShowNums(next); localStorage.setItem(NUMS, next ? "on" : "off"); }} aria-pressed={showNums} title="Show or hide the number badges on components">
-              <ListOrdered /> {showNums ? "Numbers on" : "Numbers off"}
             </Button>
           </div>
           {eraseMode && (
