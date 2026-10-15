@@ -330,7 +330,16 @@ function Editor() {
   updateRef.current = update;
   // Removes equipment or text boxes by id.
   // A loose pipe end means nothing once its pipe is gone.
-  const dropLooseEnds = (d: Diagram): Diagram => ({ ...d, nodes: d.nodes.filter((n) => !n.open || d.edges.some((e) => e.source === n.id || e.target === n.id)) });
+  // Removing pipes changes the flow graph, so pin cards where they are drawn now.
+  const dropLooseEnds = (d: Diagram): Diagram => ({
+    ...d,
+    nodes: d.nodes
+      .filter((n) => !n.open || d.edges.some((e) => e.source === n.id || e.target === n.id))
+      .map((n) => {
+        const live = n.locked ? undefined : rf.getNode(n.id);
+        return live ? { ...n, x: live.position.x, y: live.position.y, locked: true } : n;
+      }),
+  });
   const removeAny = (d: Diagram, id: string) => (d.texts?.some((t) => t.id === id) ? { ...d, texts: d.texts.filter((t) => t.id !== id) } : removeNode(d, id));
   const addText = () => {
     const vp = rf.screenToFlowPosition({ x: window.innerWidth * 0.35, y: window.innerHeight * 0.35 });
