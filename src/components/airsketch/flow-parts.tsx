@@ -174,7 +174,7 @@ function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number
   return (
     <div
       className={cn(
-        "nodrag nopan pointer-events-auto absolute flex h-6 w-6 cursor-crosshair items-center justify-center rounded-full transition-opacity",
+        "nodrag nopan pointer-events-auto absolute flex h-8 w-8 cursor-crosshair items-center justify-center rounded-full transition-opacity",
         selected || drag ? "opacity-100" : "opacity-60 hover:opacity-100",
       )}
       style={{ transform: `translate(-50%, -50%) translate(${x + (drag?.dx ?? 0)}px, ${y + (drag?.dy ?? 0)}px)`, zIndex: 10 }}
@@ -196,7 +196,7 @@ function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number
         if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 4) onDrop?.(edgeId, e.clientX, e.clientY, x, y);
       }}
     >
-      <div className="h-2 w-2 rounded-full border border-pipe bg-card" />
+      <div className="h-4 w-4 rounded-full border border-pipe bg-card" />
     </div>
   );
 }
