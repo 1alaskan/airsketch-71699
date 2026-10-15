@@ -38,6 +38,8 @@ export interface DEdge {
   source: string;
   target: string;
   size: string | null;
+  /** Per straight run diameters (start → end); missing entries use `size`. */
+  segmentSizes?: (string | null)[] | undefined;
   sourceHandle?: string | undefined;
   targetHandle?: string | undefined;
   straight?: boolean | undefined;

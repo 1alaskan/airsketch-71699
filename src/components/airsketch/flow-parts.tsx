@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -60,7 +60,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onMove?: (edgeId: string, dx: number, dy: number) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; segmentSizes?: (string | null)[] | undefined; onRuns?: (edgeId: string, n: number) => void; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onMove?: (edgeId: string, dx: number, dy: number) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
@@ -360,6 +360,13 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
   };
   const size = props.data?.size ?? null;
+  // Straight runs of the drawn pipe (start → end), each may carry its own diameter.
+  const runs = pts.slice(1).map((p, i) => ({ a: pts[i]!, b: p })).filter((r) => Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y) > 0.5);
+  const runCount = runs.length;
+  const onRuns = props.data?.onRuns;
+  useEffect(() => { onRuns?.(props.id, runCount); }, [onRuns, props.id, runCount]);
+  const segSizes = props.data?.segmentSizes;
+  const multi = runCount > 1 && !!segSizes?.some((s) => s != null && s !== size);
   return (
     <>
       <BaseEdge
@@ -396,15 +403,21 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
       })}
       {(
         <EdgeLabelRenderer>
-          <div
-            className={cn(
-              "nodrag nopan pointer-events-auto absolute rounded border bg-card px-1.5 py-0.5 font-mono text-xs",
-              size ? (props.data?.nitrogen ? "border-pipe-nitrogen/40 font-semibold text-pipe-nitrogen" : "border-pipe/40 font-semibold text-pipe") : "italic text-muted-foreground",
-            )}
-            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }}
-          >
-            {formatSize(size)}
-          </div>
+          {(multi
+            ? runs.flatMap((r, i) => Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y) < 35 ? [] : [{ s: segSizes?.[i] ?? size, x: (r.a.x + r.b.x) / 2, y: (r.a.y + r.b.y) / 2, k: i }])
+            : [{ s: size, x: lx, y: ly, k: -1 }]
+          ).map((t) => (
+            <div
+              key={t.k}
+              className={cn(
+                "nodrag nopan pointer-events-auto absolute rounded border bg-card px-1.5 py-0.5 font-mono text-xs",
+                t.s ? (props.data?.nitrogen ? "border-pipe-nitrogen/40 font-semibold text-pipe-nitrogen" : "border-pipe/40 font-semibold text-pipe") : "italic text-muted-foreground",
+              )}
+              style={{ transform: `translate(-50%, -50%) translate(${t.x}px, ${t.y}px)` }}
+            >
+              {formatSize(t.s)}
+            </div>
+          ))}
           {/* The join dot sits just above the size tag so neither covers the other. */}
           <PipeDot edgeId={props.id} x={lx} y={ly - 18} selected={props.selected} onDrop={props.data?.onDotDrop} />
         </EdgeLabelRenderer>
