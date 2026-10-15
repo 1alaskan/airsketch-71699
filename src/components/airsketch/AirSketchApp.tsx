@@ -15,7 +15,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  BoxSelect, Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2,
+  BoxSelect, Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,7 @@ import { newId, readCurrentId, readLibrary, upsert, writeCurrentId, writeLibrary
 import type { DLineEnd } from "@/lib/airsketch/types";
 
 const STORAGE = "airsketch:diagram:v1";
+const NUMS = "airsketch:numbers:v1";
 
 // Pipes keep the exact dots they were dragged between. Every spot on a card has
 // an "in" and an "out" dot stacked together; a pipe's start must be an "out" dot
@@ -112,6 +113,9 @@ function Editor() {
   const rf = useReactFlow();
   const [eraseMode, setEraseMode] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
+  // Whether the number badges show on the cards. Numbers keep counting either
+  // way, so "add a tank after component 6" still works with the badges hidden.
+  const [showNums, setShowNums] = useState(true);
   const [lineSel, setLineSel] = useState<string | null>(null);
   const eraseSel = useRef<string[]>([]);
   const interpretFn = useServerFn(interpret);
@@ -142,6 +146,7 @@ function Editor() {
 
   // load + autosave
   useEffect(() => {
+    setShowNums(localStorage.getItem(NUMS) !== "off");
     let start = emptyDiagram();
     try {
       const raw = localStorage.getItem(STORAGE);
@@ -233,7 +238,7 @@ function Editor() {
       // box-selected or copied — only the pipes running through it can.
       ...(n.type === "junction" ? { selectable: false, draggable: false } : {}),
       position: n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id)!,
-      data: { node: n, num: n.num ?? i + 1 },
+      data: { node: n, num: showNums ? n.num ?? i + 1 : undefined },
       className: cn(addingFrom === n.id && "adding-from", sel?.kind === "edge" && diagram.edges.some((e) => e.id === sel.id && (e.source === n.id || e.target === n.id)) && "pipe-end-edit"),
       ...(n.w ? { width: n.w, ...(n.h ? { height: n.h } : {}) } : {}),
     }));
@@ -297,7 +302,7 @@ function Editor() {
     // Pipes carrying nitrogen, so a dotted line grounded on one can match its colour.
     const nitrogenEdgeIds = new Set(edges.filter((e) => e.data?.nitrogen).map((e) => e.id));
     return { nodes, edges, nitrogenEdgeIds };
-  }, [diagram, color, nitrogenColor, sel, addingFrom]);
+  }, [diagram, color, nitrogenColor, sel, addingFrom, showNums]);
 
   const [rfNodes, setRfNodes] = useState<Node[]>([]);
   useEffect(() => {
@@ -1001,6 +1006,11 @@ function Editor() {
           <Button size="sm" variant="ghost" onClick={h.undo} disabled={!h.canUndo} aria-label="Undo"><Undo2 /> <span className="hidden lg:inline">Undo</span></Button>
           <Button size="sm" variant="ghost" onClick={h.redo} disabled={!h.canRedo} aria-label="Redo"><Redo2 /> <span className="hidden lg:inline">Redo</span></Button>
           <div className="mx-1 h-5 w-px bg-border" />
+          {/* View option, kept in the top bar so the equipment panel can never
+              cover it the way it covers the canvas toolbar's last buttons. */}
+          <Button size="sm" variant={showNums ? "default" : "ghost"} onClick={() => { const next = !showNums; setShowNums(next); localStorage.setItem(NUMS, next ? "on" : "off"); }} aria-pressed={showNums} title="Show or hide the number badges on components">
+            <ListOrdered /> <span className="hidden md:inline">Numbers</span>
+          </Button>
           <Button size="sm" variant="outline" onClick={saveJson}><Download /> <span className="hidden md:inline">Save JSON</span></Button>
           <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}><Upload /> <span className="hidden md:inline">Load JSON</span></Button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) loadJson(f); e.target.value = ""; }} />
