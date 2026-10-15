@@ -315,7 +315,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   const [drag, setDrag] = useState<Pt[] | null>(null);
   const src = { x: props.sourceX, y: props.sourceY }, tgt = { x: props.targetX, y: props.targetY };
   const saved = props.data?.route;
-  let pts: Pt[] = saved && saved.length >= 2 ? repinRoute(saved, src, tgt) : polyOf(path.includes("Q") ? getSmoothStepPath({ ...props, borderRadius: 0 })[0] : path);
+  let pts: Pt[] = saved && saved.length >= 2 ? repinRoute(saved, src, tgt) : simplifyRoute(polyOf(path.includes("Q") ? getSmoothStepPath({ ...props, borderRadius: 0 })[0] : path));
   if (drag) pts = drag;
   if (drag || (saved && saved.length >= 2)) [path, lx, ly] = polyPath(pts);
   const startSegDrag = (i: number, e: React.PointerEvent) => {
