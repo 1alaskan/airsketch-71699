@@ -848,6 +848,19 @@ function Editor() {
     });
     if (msg) toast.success(msg);
   };
+  // Live join preview: a dashed line from the pipe dot to the cursor, used both
+  // while dragging the dot and after clicking it (click-then-click to join).
+  dotStartRef.current = (edgeId, fx, fy) => {
+    dragStartPt.current = rf.flowToScreenPosition({ x: fx, y: fy });
+    startSnap(edgeId);
+    setJoinFrom({ edgeId, fx, fy, click: false });
+  };
+  dotTapRef.current = (edgeId, fx, fy) => {
+    dragStartPt.current = rf.flowToScreenPosition({ x: fx, y: fy });
+    startSnap(edgeId);
+    setJoinFrom({ edgeId, fx, fy, click: true });
+    toast("Now click the pipe to join to. Esc to cancel.");
+  };
   const onConnect = (raw: Connection) => {
     connectedRef.current = true;
     const from = dragFrom.current;
