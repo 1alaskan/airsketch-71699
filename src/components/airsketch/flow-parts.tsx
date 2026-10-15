@@ -324,8 +324,8 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     const horiz = Math.abs(base[i]!.y - base[i + 1]!.y) < 0.5;
     // Moving an end run would pull the pipe off its dot: add a short stub first.
     let k = i;
-    if (k === 0) { const a = base[0]!, b = base[1]!; base.splice(1, 0, horiz ? { x: a.x + Math.sign(b.x - a.x || 1) * 14, y: a.y } : { x: a.x, y: a.y + Math.sign(b.y - a.y || 1) * 14 }); k = 1; }
-    if (k + 1 === base.length - 1) { const a = base[base.length - 1]!, b = base[base.length - 2]!; base.splice(base.length - 1, 0, horiz ? { x: a.x + Math.sign(b.x - a.x || 1) * 14, y: a.y } : { x: a.x, y: a.y + Math.sign(b.y - a.y || 1) * 14 }); }
+    if (k === 0) { const a = base[0]!, b = base[1]!; const st = horiz ? { x: a.x + Math.sign(b.x - a.x || 1) * 14, y: a.y } : { x: a.x, y: a.y + Math.sign(b.y - a.y || 1) * 14 }; base.splice(1, 0, st, { ...st }); k = 2; }
+    if (k + 1 === base.length - 1) { const a = base[base.length - 1]!, b = base[base.length - 2]!; const st = horiz ? { x: a.x + Math.sign(b.x - a.x || 1) * 14, y: a.y } : { x: a.x, y: a.y + Math.sign(b.y - a.y || 1) * 14 }; base.splice(base.length - 1, 0, { ...st }, st); }
     const sx = e.clientX, sy = e.clientY;
     const orig = horiz ? base[k]!.y : base[k]!.x;
     const snaps = horiz ? [src.y, tgt.y] : [src.x, tgt.x];
