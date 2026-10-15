@@ -772,7 +772,7 @@ function Editor() {
     dragFrom.current = null;
     if (landed || !from) return;
     const p = eventPoint(event);
-    const hit = nearestPipeAt(p.x, p.y);
+    const hit = nearestPipeAt(p.x, p.y, undefined, dragStartPt.current ?? undefined);
     if (!hit) return;
     const fp = rf.screenToFlowPosition({ x: hit.x, y: hit.y });
     let msg = "";
@@ -784,7 +784,7 @@ function Editor() {
       const srcBox = (() => { const n = rf.getNode(from.nodeId); return n ? { ...n.position, w: n.measured?.width ?? n.width ?? 176, h: n.measured?.height ?? n.height ?? 168 } : { x: fp.x, y: fp.y, w: 14, h: 14 }; })();
       const jbox = { x: fp.x - 7, y: fp.y - 7, w: 14, h: 14 };
       const newId = `e${d.seq++}`;
-      d.edges.push({ id: newId, source: from.nodeId, target: jid, size: null, sourceHandle: toSourceHandle(from.handleId ?? "s1"), targetHandle: facingHandle(jbox, srcBox, false), userHandles: true });
+      d.edges.push({ id: newId, source: from.nodeId, target: jid, size: null, sourceHandle: toSourceHandle(from.handleId ?? "s1"), targetHandle: facingHandle(jbox, srcBox, false), userHandles: true, orthogonal: true });
       d.lastRef = newId;
       msg = "Pipes joined.";
       return d;
@@ -1050,7 +1050,7 @@ function Editor() {
             onNodesChange={onNodesChange}
             onNodeDragStart={() => setDragging(true)}
             onNodeDragStop={onDragStop}
-            onConnectStart={(_, p) => { connectedRef.current = false; dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
+            onConnectStart={(ev, p) => { connectedRef.current = false; { const t = ev && "touches" in ev ? ev.touches[0] : (ev as MouseEvent | null); const hEl = (ev?.target as HTMLElement | null)?.closest?.(".react-flow__handle"); const r = hEl?.getBoundingClientRect(); dragStartPt.current = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : t ? { x: t.clientX, y: t.clientY } : null; } dragFrom.current = p.nodeId ? { nodeId: p.nodeId, handleId: p.handleId } : null; }}
             onConnect={onConnect}
             onConnectEnd={onConnectEnd}
             onReconnect={onReconnect}
