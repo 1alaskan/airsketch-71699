@@ -1271,6 +1271,13 @@ function Editor() {
             <Controls showInteractive={false} position="bottom-left" />
             <DottedLines lines={diagram.lines ?? []} nitrogenEdges={built.nitrogenEdgeIds} selectedId={lineSel} version={rfNodes} onSelect={(id) => { setLineSel(id); if (id) setSel(null); }} onChange={changeLine} onDelete={deleteLine} />
           </ReactFlow>
+          {snapHint && (
+            <div
+              aria-hidden
+              className="pointer-events-none fixed z-50 h-5 w-5 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-[3px] border-primary bg-primary/25 shadow-[0_0_10px_var(--primary)]"
+              style={{ left: snapHint.x, top: snapHint.y }}
+            />
+          )}
 
           <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
             <Button size="sm" variant="secondary" className="shadow-sm" onClick={() => addNode()}><Plus /> Equipment</Button>
