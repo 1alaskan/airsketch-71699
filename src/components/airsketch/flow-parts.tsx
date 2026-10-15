@@ -60,7 +60,7 @@ function SideHandles() {
 }
 
 export type EquipmentNodeT = Node<{ node: DNode; num?: number }, "equipment">;
-export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
+export type PipeEdgeT = Edge<{ size: string | null; dashed?: boolean; nitrogen?: boolean; offset?: number; straight?: boolean; orthogonal?: boolean; route?: { x: number; y: number }[] | undefined; onRoute?: (edgeId: string, pts: { x: number; y: number }[]) => void; onDotDrop?: (edgeId: string, sx: number, sy: number, fx: number, fy: number) => void }, "pipe">;
 
 // Base (unresized) card footprint: min-w-44 = 176px wide, content ~168px tall.
 const BASE_W = 176;
@@ -203,6 +203,44 @@ function PipeDot({ edgeId, x, y, selected, onDrop }: { edgeId: string; x: number
 }
 
 type Box = { x: number; y: number; w: number; h: number };
+type Pt = { x: number; y: number };
+function polyOf(path: string): Pt[] {
+  return [...path.matchAll(/[ML]\s*(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+}
+function simplifyRoute(pts: Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (const p of pts) {
+    const last = out[out.length - 1], prev = out[out.length - 2];
+    if (last && Math.abs(last.x - p.x) < 0.5 && Math.abs(last.y - p.y) < 0.5) continue;
+    if (last && prev && ((Math.abs(prev.x - last.x) < 0.5 && Math.abs(last.x - p.x) < 0.5) || (Math.abs(prev.y - last.y) < 0.5 && Math.abs(last.y - p.y) < 0.5))) out.pop();
+    out.push({ ...p });
+  }
+  return out;
+}
+/** Keep a saved route square while its ends follow the live connection dots. */
+function repinRoute(route: Pt[], s: Pt, t: Pt): Pt[] {
+  const r = route.map((p) => ({ ...p }));
+  if (r.length === 2) {
+    if (Math.abs(s.x - t.x) < 0.5 || Math.abs(s.y - t.y) < 0.5) return [s, t];
+    const horiz = Math.abs(r[0]!.y - r[1]!.y) < 0.5;
+    return horiz ? [s, { x: (s.x + t.x) / 2, y: s.y }, { x: (s.x + t.x) / 2, y: t.y }, t] : [s, { x: s.x, y: (s.y + t.y) / 2 }, { x: t.x, y: (s.y + t.y) / 2 }, t];
+  }
+  const n = r.length;
+  const h0 = Math.abs(r[0]!.y - r[1]!.y) < 0.5, hn = Math.abs(r[n - 1]!.y - r[n - 2]!.y) < 0.5;
+  r[0] = { ...s }; r[n - 1] = { ...t };
+  if (h0) r[1]!.y = s.y; else r[1]!.x = s.x;
+  if (hn) r[n - 2]!.y = t.y; else r[n - 2]!.x = t.x;
+  return r;
+}
+function polyPath(pts: Pt[]): [string, number, number] {
+  let best = -1, lx = pts[0]?.x ?? 0, ly = pts[0]?.y ?? 0;
+  pts.slice(1).forEach((b, i) => {
+    const a = pts[i]!;
+    const l = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    if (l > best) { best = l; lx = (a.x + b.x) / 2; ly = (a.y + b.y) / 2; }
+  });
+  return [pts.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" "), lx, ly];
+}
 function boxOf(n: ReturnType<typeof useInternalNode>): Box | null {
   if (!n) return null;
   const w = n.measured?.width ?? n.width ?? 0;
@@ -272,6 +310,42 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     const [p2, x2, y2] = straightPipeRoute(sRoute, tRoute, obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
     if (p2 && !pathHitsBoxes(p2, obstacles)) { path = p2; lx = x2; ly = y2; }
   }
+  // Hand-shaped routes and live segment drags draw as a square polyline.
+  const zoom = useStore((st) => st.transform[2]);
+  const [drag, setDrag] = useState<Pt[] | null>(null);
+  const src = { x: props.sourceX, y: props.sourceY }, tgt = { x: props.targetX, y: props.targetY };
+  const saved = props.data?.route;
+  let pts: Pt[] = saved && saved.length >= 2 ? repinRoute(saved, src, tgt) : simplifyRoute(polyOf(path.includes("Q") ? getSmoothStepPath({ ...props, borderRadius: 0 })[0] : path));
+  if (drag) pts = drag;
+  if (drag || (saved && saved.length >= 2)) [path, lx, ly] = polyPath(pts);
+  const startSegDrag = (i: number, e: React.PointerEvent<Element>) => {
+    e.stopPropagation(); e.preventDefault();
+    const base = pts.map((p) => ({ ...p }));
+    const horiz = Math.abs(base[i]!.y - base[i + 1]!.y) < 0.5;
+    // Moving an end run would pull the pipe off its dot: add a short stub first.
+    let k = i;
+    if (k === 0) { const a = base[0]!, b = base[1]!; const st = horiz ? { x: a.x + Math.sign(b.x - a.x || 1) * 14, y: a.y } : { x: a.x, y: a.y + Math.sign(b.y - a.y || 1) * 14 }; base.splice(1, 0, st, { ...st }); k = 2; }
+    if (k + 1 === base.length - 1) { const a = base[base.length - 1]!, b = base[base.length - 2]!; const st = horiz ? { x: a.x + Math.sign(b.x - a.x || 1) * 14, y: a.y } : { x: a.x, y: a.y + Math.sign(b.y - a.y || 1) * 14 }; base.splice(base.length - 1, 0, { ...st }, st); }
+    const sx = e.clientX, sy = e.clientY;
+    const orig = horiz ? base[k]!.y : base[k]!.x;
+    const snaps = horiz ? [src.y, tgt.y] : [src.x, tgt.x];
+    let latest = base;
+    const el = e.currentTarget as Element;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: Event) => { const pe = ev as PointerEvent; {
+      let v = orig + (horiz ? pe.clientY - sy : pe.clientX - sx) / zoom;
+      const near = snaps.find((s2) => Math.abs(s2 - v) < 8);
+      if (near !== undefined) v = near;
+      latest = base.map((p, j) => (j === k || j === k + 1 ? (horiz ? { x: p.x, y: v } : { x: v, y: p.y }) : p));
+      setDrag(latest);
+    } };
+    const up = () => {
+      el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up);
+      setDrag(null);
+      if (latest !== base) props.data?.onRoute?.(props.id, simplifyRoute(latest));
+    };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
+  };
   const size = props.data?.size ?? null;
   return (
     <>
@@ -289,6 +363,24 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
         }}
         {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})}
       />
+      {(props.selected || drag) && pts.slice(1).map((b, j) => {
+        const a = pts[j]!;
+        const horiz = Math.abs(a.y - b.y) < 0.5;
+        const len = horiz ? Math.abs(b.x - a.x) : Math.abs(b.y - a.y);
+        if (len < 10) return null;
+        const sh = (v: number, w: number) => (w > v ? v + 6 : v - 6);
+        return (
+          <line
+            key={j}
+            className="nodrag nopan"
+            x1={horiz ? sh(a.x, b.x) : a.x} y1={horiz ? a.y : sh(a.y, b.y)}
+            x2={horiz ? sh(b.x, a.x) : b.x} y2={horiz ? b.y : sh(b.y, a.y)}
+            stroke="transparent" strokeWidth={14}
+            style={{ pointerEvents: "stroke", cursor: horiz ? "ns-resize" : "ew-resize" }}
+            onPointerDown={(e) => startSegDrag(j, e)}
+          ><title>Drag to slide this section</title></line>
+        );
+      })}
       {(
         <EdgeLabelRenderer>
           <div
