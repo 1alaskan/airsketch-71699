@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES, TYPE_LABELS } from "@/lib/airsketch/config";
+import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES, preloadEquipmentImages, TYPE_LABELS } from "@/lib/airsketch/config";
 import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, renumber, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, COL_W } from "@/lib/airsketch/layout";
 import { facingHandle, repairSplitJunctions } from "@/lib/airsketch/pipe-routing";
@@ -142,6 +142,11 @@ function Editor() {
     }));
     return repairSplitJunctions(saved, boxes);
   };
+
+  // Warm the browser cache with every stock photo on first open.
+  useEffect(() => {
+    preloadEquipmentImages();
+  }, []);
 
   // load + autosave
   useEffect(() => {
