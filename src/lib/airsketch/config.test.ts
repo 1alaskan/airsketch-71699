@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelImageUrl, photoIsTall, tankCapacity, withoutCapacity } from "./config";
+import { equipmentImageUrls, modelImageUrl, photoIsTall, preloadEquipmentImages, tankCapacity, withoutCapacity } from "./config";
 
 describe("equipment photo priority", () => {
   it("keeps receiver photos when notes mention tank-mounted equipment", () => {
@@ -61,5 +61,18 @@ describe("photo picture boxes", () => {
     expect(photoIsTall("/equipment/piston.png")).toBe(true);
     expect(photoIsTall("/equipment/tank-mounted.png")).toBe(false);
     expect(photoIsTall("")).toBe(false);
+  });
+});
+
+describe("stock photo preloading", () => {
+  it("covers every rule photo and per-model photo, with no duplicates", () => {
+    const urls = equipmentImageUrls();
+    expect(urls).toContain("/equipment/tank.png");
+    expect(urls).toContain("/equipment/piston.png");
+    expect(urls).toContain("/equipment/GA20FF.png");
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+  it("does nothing outside the browser", () => {
+    expect(() => preloadEquipmentImages()).not.toThrow();
   });
 });
