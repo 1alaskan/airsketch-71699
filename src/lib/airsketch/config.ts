@@ -205,6 +205,27 @@ export function photoIsTall(image: string): boolean {
   return PHOTO_RULES.some((r) => r.image === image && r.tall);
 }
 
+/** Every stock photo URL the cards can use: the rule photos plus per-model files. */
+export function equipmentImageUrls(): string[] {
+  const urls = new Set<string>(PHOTO_RULES.map((r) => r.image));
+  for (const m of KNOWN_MODELS) {
+    urls.add(`/equipment/${encodeURIComponent(modelImageFile(m.model))}`);
+  }
+  return [...urls];
+}
+
+/**
+ * Warm the browser cache with every stock photo as soon as the app opens, so a
+ * card never shows the fallback icon while a cold image request is in flight.
+ */
+export function preloadEquipmentImages(): void {
+  if (typeof window === "undefined") return;
+  for (const url of equipmentImageUrls()) {
+    const img = new Image();
+    img.src = url;
+  }
+}
+
 export function knownModelType(model: string | null | undefined): NodeType | undefined {
   if (!model) return undefined;
   const k = normalizeModel(model);

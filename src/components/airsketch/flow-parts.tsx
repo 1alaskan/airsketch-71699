@@ -76,8 +76,12 @@ function useCardScale() {
   return Math.min(w / BASE_W, h / BASE_H);
 }
 
+/** How many times a failed photo request is retried before falling back to the icon. */
+const IMAGE_RETRIES = 2;
+
 function EquipmentImage({ node, hasNotes }: { node: DNode; hasNotes: boolean }) {
   const [failed, setFailed] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   // The photo variant chosen in the Equipment panel counts as description text
   // so it feeds the same PHOTO_RULES lookup ("tank mounted", "piston").
   const VARIANT_TEXT: Record<NonNullable<DNode["variant"]>, string> = {
@@ -86,12 +90,35 @@ function EquipmentImage({ node, hasNotes }: { node: DNode; hasNotes: boolean }) 
   };
   const variantText = node.variant ? VARIANT_TEXT[node.variant] ?? "" : "";
   const src = modelImageUrl(node.model ?? "", `${node.label} ${node.notes} ${variantText}`, node.type) || null;
+  // A new photo starts with a clean slate: no failure flag, no retry count.
+  useEffect(() => {
+    setFailed(null);
+    setRetry(0);
+  }, [src]);
   // A tall, narrow photo only fills a square box in height, so it gets a taller
   // box (and a slightly taller card) instead of drawing small and thin.
   const tall = photoIsTall(src ?? "");
   const size = tall ? (hasNotes ? "h-32 w-28" : "h-40 w-28") : hasNotes ? "h-20 w-28" : "h-28 w-28";
   if (src && failed !== src) {
-    return <img src={src} alt="" className={cn(size, "object-contain")} onError={() => setFailed(src)} draggable={false} />;
+    return (
+      <img
+        key={`${src}:${retry}`}
+        // A retry busts the cache with a query so the browser re-requests the
+        // photo instead of reusing the failed response.
+        src={retry > 0 ? `${src}?retry=${retry}` : src}
+        alt=""
+        className={cn(size, "object-contain")}
+        onError={() => {
+          if (retry < IMAGE_RETRIES) {
+            // Give a slow or flaky connection a moment, then try again.
+            setTimeout(() => setRetry((r) => r + 1), 500 * (retry + 1));
+          } else {
+            setFailed(src);
+          }
+        }}
+        draggable={false}
+      />
+    );
   }
   return <EquipmentIcon type={node.type} className={cn(size, "text-steel")} />;
 }
