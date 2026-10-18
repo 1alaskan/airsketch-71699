@@ -6,7 +6,7 @@ import type { Flow, History, Point, Sel, Setter } from "./canvas-types";
 import { addLooseJunction, addManualSection, pipePoints, projectOnPipe, splitManualPipe, squarePoint } from "./manual-pipe-geometry";
 
 type Run = { edgeId: string; start: Point; points: Point[]; size: string | null };
-type Target = { edgeId: string; points: Point[] };
+type Target = { edgeId: string; points: Point[]; node?: string; handle?: string; corner?: Point };
 
 function renderedPipes() {
   return Array.from(document.querySelectorAll<SVGGElement>(".react-flow__edge")).flatMap((el) => {
@@ -65,6 +65,24 @@ export function useManualPipe({ h, rf, setSel }: { h: History; rf: Flow; setSel:
         if (distance < best && Math.hypot(candidate.x - a.x, candidate.y - a.y) > 2) { best = distance; point = candidate; hit = pipe; }
       });
     }
+    // Equipment "in" dots win: the pipe ends on the card with an arrow, like any other pipe.
+    let dotBest = 22;
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(".react-flow__node-equipment .react-flow__handle[data-handleid]"))) {
+      const handle = el.getAttribute("data-handleid") ?? "";
+      if (!/^(t|rt|tt|tb)\d$/.test(handle)) continue;
+      const node = el.closest(".react-flow__node")?.getAttribute("data-id");
+      const r = el.getBoundingClientRect();
+      const d = Math.hypot(r.x + r.width / 2 - sx, r.y + r.height / 2 - sy);
+      if (!node || d >= dotBest) continue;
+      dotBest = d;
+      const dot = rf.screenToFlowPosition({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+      // Approach the dot square to its side, adding one elbow when not aligned.
+      const sideways = /^(t|rt)\d$/.test(handle);
+      const corner = sideways ? { x: a.x, y: dot.y } : { x: dot.x, y: a.y };
+      const aligned = sideways ? Math.abs(a.y - dot.y) < 1 : Math.abs(a.x - dot.x) < 1;
+      point = dot;
+      hit = { edgeId: "", points: [], node, handle, ...(aligned ? {} : { corner }) };
+    }
     return { point, hit };
   };
   const finish = (point?: Point, destination?: Target | null) => {
@@ -72,6 +90,7 @@ export function useManualPipe({ h, rf, setSel }: { h: History; rf: Flow; setSel:
     if (!current) return;
     const points = [...current.points];
     const last = points.at(-1);
+    if (destination?.corner && last && Math.hypot(destination.corner.x - last.x, destination.corner.y - last.y) > 2) points.push(destination.corner);
     if (point && last && Math.hypot(point.x - last.x, point.y - last.y) > 2) points.push(point);
     if (points.length < 2) { cancel(); return; }
     const d: Diagram = structuredClone(h.ref.current);
@@ -85,6 +104,12 @@ export function useManualPipe({ h, rf, setSel }: { h: History; rf: Flow; setSel:
       const a = points[i - 1], b = points[i];
       if (!a || !b) continue;
       let targetId: string | null = null;
+      if (destination?.node && i === points.length - 1) {
+        selected = addManualSection(d, source, destination.node, a, b, current.size);
+        const e = d.edges.find((x) => x.id === selected);
+        if (e) e.targetHandle = destination.handle;
+        break;
+      }
       if (destination && i === points.length - 1) {
         // A branch returning to its original pipe uses the already-split half.
         const pipe = d.edges.some((e) => e.id === destination.edgeId) ? destination : d.edges
