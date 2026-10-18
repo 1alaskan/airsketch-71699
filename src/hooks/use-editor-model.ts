@@ -13,6 +13,7 @@ import { usePipeConnections } from "./use-pipe-connections";
 import { useSelectionClipboard } from "./use-selection-clipboard";
 import { useCanvasAnnotations } from "./use-canvas-annotations";
 import { useCanvasNodes } from "./use-canvas-nodes";
+import { useManualPipe } from "./use-manual-pipe";
 import { createNodeDragHandler } from "./canvas-node-drag";
 import type { Sel } from "./canvas-types";
 
@@ -127,6 +128,12 @@ export function useEditorModel() {
   // manual edits
   const onDragStop = createNodeDragHandler({ h, rf, update, setDragging, nearestPipeAt: (...args) => nearestPipeAt(...args), spliceJunction: (...args) => spliceJunction(...args) });
   const { dragFrom, connectedRef, dragStartPt, snapHint, setSnapHint, snapActive, joinFrom, joinFromRef, setJoinFrom, cursor, setCursor, nearestPipeAt, startSnap, spliceJunction, onConnect, onReconnect, onConnectEnd, onReconnectEnd } = usePipeConnections({ rf, update, setSel, setAddingFrom, joinPipesRef, dotStartRef, dotTapRef, routeRef, moveRef });
+  const manual = useManualPipe({ h, rf, setSel });
+  const startBranch = (id: string) => {
+    setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null);
+    setEraseMode(false); setAddingFrom(null); setLineSel(null);
+    manual.start(id);
+  };
   const addNode = (type: NodeType = "compressor", label = "") => {
     const d = structuredClone(h.ref.current);
     const id = `n${d.seq++}`;
@@ -189,6 +196,6 @@ export function useEditorModel() {
   const selNode = sel?.kind === "node" ? diagram.nodes.find((n) => n.id === sel.id) : undefined;
   const selEdge = sel?.kind === "edge" ? diagram.edges.find((e) => e.id === sel.id) : undefined;
 
-  return { diagram, h, setLibrary, saveCurrent, setLibOpen, library, saveNow, libOpen, currentId, openDiagram, newDiagram, duplicateDiagram, deleteDiagram, showNums, setShowNums, saveJson, fileRef, loadJson, exportPng, doPdf, dragging, eraseMode, rfNodes, built, onNodesChange, setDragging, dragStartPt, startSnap, onDragStop, connectedRef, dragFrom, onConnect, onConnectEnd, onReconnect, onReconnectEnd, setSel, joinFromRef, setJoinFrom, setCursor, snapActive, setSnapHint, joinPipesRef, update, dropLooseEnds, pasteAt, rf, boxEdges, markBoxEdges, setAddingFrom, setLineSel, eraseSel, onSelectionStart, onSelectionEnd, removeAny, lineSel, changeLine, deleteLine, joinFrom, cursor, snapHint, addNode, addPipe, addLine, addText, setEraseMode, runSample, selNode, selEdge, startAddPipe, runCounts, straightenLine, speech, busy, text, setText, send, log, runCommand, edgeDialog, setEdgeDialog };
+  return { manual, startBranch, diagram, h, setLibrary, saveCurrent, setLibOpen, library, saveNow, libOpen, currentId, openDiagram, newDiagram, duplicateDiagram, deleteDiagram, showNums, setShowNums, saveJson, fileRef, loadJson, exportPng, doPdf, dragging, eraseMode, rfNodes, built, onNodesChange, setDragging, dragStartPt, startSnap, onDragStop, connectedRef, dragFrom, onConnect, onConnectEnd, onReconnect, onReconnectEnd, setSel, joinFromRef, setJoinFrom, setCursor, snapActive, setSnapHint, joinPipesRef, update, dropLooseEnds, pasteAt, rf, boxEdges, markBoxEdges, setAddingFrom, setLineSel, eraseSel, onSelectionStart, onSelectionEnd, removeAny, lineSel, changeLine, deleteLine, joinFrom, cursor, snapHint, addNode, addPipe, addLine, addText, setEraseMode, runSample, selNode, selEdge, startAddPipe, runCounts, straightenLine, speech, busy, text, setText, send, log, runCommand, edgeDialog, setEdgeDialog };
 }
 
