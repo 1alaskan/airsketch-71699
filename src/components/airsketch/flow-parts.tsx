@@ -409,7 +409,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
   const leaveT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keepHover = () => { if (leaveT.current) clearTimeout(leaveT.current); leaveT.current = null; };
   const dropHover = () => { keepHover(); leaveT.current = setTimeout(() => setHover(null), 250); };
-  const onHoverMove = (e: React.PointerEvent) => {
+  const onHoverMove = (e: { clientX: number; clientY: number }) => {
     keepHover();
     const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
     let best: Pt | null = null, bd = Infinity;
