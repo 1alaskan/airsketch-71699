@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { MoveHorizontal, Trash2 } from "lucide-react";
+import { GitBranch, MoveHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,7 +8,7 @@ import { formatSize } from "@/lib/airsketch/apply";
 
 const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
 
-export function EdgeEditor({ label, size, runs, segmentSizes, onSegmentChange, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; runs: number; segmentSizes: (string | null)[]; onSegmentChange: (i: number, s: string | null) => void; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
+export function EdgeEditor({ label, size, runs, segmentSizes, onSegmentChange, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten, onBranch }: { label: string; size: string | null; runs: number; segmentSizes: (string | null)[]; onSegmentChange: (i: number, s: string | null) => void; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void; onBranch: () => void }) {
   const [v, setV] = useState(size ?? "");
 
   // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
@@ -64,6 +64,7 @@ export function EdgeEditor({ label, size, runs, segmentSizes, onSegmentChange, d
           })}
         </div>
       )}
+      {!dashed && <Button size="sm" className="w-full" onClick={onBranch}><GitBranch /> Branch from here</Button>}
       <div className="flex justify-between gap-2">
         <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
         <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>

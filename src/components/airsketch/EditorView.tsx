@@ -15,7 +15,7 @@ import { DottedLines } from "./dotted-lines";
 import { DiagramLibrary } from "./DiagramLibrary";
 import type { useEditorModel } from "@/hooks/use-editor-model";
 
-export function renderEditor({ diagram, h, setLibrary, saveCurrent, setLibOpen, library, saveNow, libOpen, currentId, openDiagram, newDiagram, duplicateDiagram, deleteDiagram, showNums, setShowNums, saveJson, fileRef, loadJson, exportPng, doPdf, dragging, eraseMode, rfNodes, built, onNodesChange, setDragging, dragStartPt, startSnap, onDragStop, connectedRef, dragFrom, onConnect, onConnectEnd, onReconnect, onReconnectEnd, setSel, joinFromRef, setJoinFrom, setCursor, snapActive, setSnapHint, joinPipesRef, update, dropLooseEnds, pasteAt, rf, boxEdges, markBoxEdges, setAddingFrom, setLineSel, eraseSel, onSelectionStart, onSelectionEnd, removeAny, lineSel, changeLine, deleteLine, joinFrom, cursor, snapHint, addNode, addPipe, addLine, addText, setEraseMode, runSample, selNode, selEdge, startAddPipe, runCounts, straightenLine, speech, busy, text, setText, send, log, runCommand, edgeDialog, setEdgeDialog }: ReturnType<typeof useEditorModel>) {
+export function renderEditor({ manual, startBranch, diagram, h, setLibrary, saveCurrent, setLibOpen, library, saveNow, libOpen, currentId, openDiagram, newDiagram, duplicateDiagram, deleteDiagram, showNums, setShowNums, saveJson, fileRef, loadJson, exportPng, doPdf, dragging, eraseMode, rfNodes, built, onNodesChange, setDragging, dragStartPt, startSnap, onDragStop, connectedRef, dragFrom, onConnect, onConnectEnd, onReconnect, onReconnectEnd, setSel, joinFromRef, setJoinFrom, setCursor, snapActive, setSnapHint, joinPipesRef, update, dropLooseEnds, pasteAt, rf, boxEdges, markBoxEdges, setAddingFrom, setLineSel, eraseSel, onSelectionStart, onSelectionEnd, removeAny, lineSel, changeLine, deleteLine, joinFrom, cursor, snapHint, addNode, addPipe, addLine, addText, setEraseMode, runSample, selNode, selEdge, startAddPipe, runCounts, straightenLine, speech, busy, text, setText, send, log, runCommand, edgeDialog, setEdgeDialog }: ReturnType<typeof useEditorModel>) {
   return (
     <div className="flex h-dvh flex-col bg-background">
       {/* Top bar */}
@@ -52,9 +52,10 @@ export function renderEditor({ diagram, h, setLibrary, saveCurrent, setLibOpen, 
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Canvas */}
-        <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]">
+        <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]"
+          onPointerMoveCapture={manual.move} onClickCapture={manual.click} onDoubleClickCapture={manual.doubleClick}>
           <ReactFlow
-            className={cn(!dragging && "rf-auto", eraseMode && "cursor-crosshair")}
+            className={cn(!dragging && "rf-auto", (eraseMode || manual.run) && "cursor-crosshair")}
             nodes={rfNodes}
             edges={built.edges}
             nodeTypes={nodeTypes}
@@ -68,7 +69,7 @@ export function renderEditor({ diagram, h, setLibrary, saveCurrent, setLibOpen, 
             onReconnect={onReconnect}
             onReconnectStart={(_, edge) => { connectedRef.current = false; dragStartPt.current = null; startSnap(edge.id); }}
             onReconnectEnd={onReconnectEnd}
-            edgesReconnectable={!eraseMode}
+            edgesReconnectable={!eraseMode && !manual.run}
             elevateEdgesOnSelect
             reconnectRadius={8}
             connectionMode={ConnectionMode.Loose}
@@ -89,13 +90,14 @@ export function renderEditor({ diagram, h, setLibrary, saveCurrent, setLibOpen, 
                 toast("Pipe deleted. Undo to restore.");
                 return;
               }
+              manual.pick(e.id, ev.clientX, ev.clientY);
               setSel({ kind: "edge", id: e.id });
             }}
             onPaneClick={(e) => {
               if (joinFromRef.current?.click) { setJoinFrom(null); setCursor(null); snapActive.current = false; setSnapHint(null); document.querySelectorAll(".pipe-snap-target").forEach((el) => el.classList.remove("pipe-snap-target")); return; } pasteAt.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); boxEdges.current = []; markBoxEdges([]); setSel(null); setAddingFrom(null); setLineSel(null); }}
             selectionOnDrag={eraseMode}
-            panOnDrag={!eraseMode}
-            nodesDraggable={!eraseMode}
+            panOnDrag={!eraseMode && !manual.run}
+            nodesDraggable={!eraseMode && !manual.run}
             selectionKeyCode="Shift"
             multiSelectionKeyCode={["Meta", "Control"]}
             onSelectionChange={({ nodes }) => { eraseSel.current = nodes.map((n) => n.id).filter((id) => !id.startsWith("__")); }}
@@ -122,6 +124,15 @@ export function renderEditor({ diagram, h, setLibrary, saveCurrent, setLibOpen, 
             <Controls showInteractive={false} position="bottom-left" />
             <DottedLines lines={diagram.lines ?? []} nitrogenEdges={built.nitrogenEdgeIds} selectedId={lineSel} version={rfNodes} onSelect={(id) => { setLineSel(id); if (id) setSel(null); }} onChange={changeLine} onDelete={deleteLine} />
           </ReactFlow>
+          {manual.run && manual.tip && (() => {
+            const points = [...manual.run.points, manual.tip].map((p) => rf.flowToScreenPosition(p));
+            const end = points.at(-1);
+            return <svg aria-hidden className="pointer-events-none fixed inset-0 z-40 h-screen w-screen">
+              <path d={points.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" ")} fill="none" stroke="var(--primary)" strokeWidth={3} strokeDasharray="6 4" />
+              {points.slice(0, -1).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={4} fill="var(--primary)" />)}
+              {end && <circle cx={end.x} cy={end.y} r={manual.target ? 8 : 4} fill="var(--background)" stroke="var(--primary)" strokeWidth={2} />}
+            </svg>;
+          })()}
           {joinFrom && cursor && (() => {
             const a = rf.flowToScreenPosition({ x: joinFrom.fx, y: joinFrom.fy });
             const b = snapHint ?? cursor;
@@ -151,6 +162,7 @@ export function renderEditor({ diagram, h, setLibrary, saveCurrent, setLibOpen, 
               <Eraser /> {eraseMode ? "Done erasing" : "Erase area"}
             </Button>
           </div>
+          {manual.run && <Button size="sm" variant="outline" className="absolute bottom-3 right-3" onClick={manual.cancel}><X /> Cancel branch</Button>}
           {eraseMode && (
             <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-md bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
               Drag a box over equipment to delete it
@@ -193,6 +205,7 @@ export function renderEditor({ diagram, h, setLibrary, saveCurrent, setLibOpen, 
                   onChange={(size) => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.size = size; e.segmentSizes = undefined; } d.lastRef = selEdge.id; return d; })}
                   onStraighten={() => update((d) => { const e = d.edges.find((x) => x.id === selEdge.id); if (e) { e.straight = true; e.route = undefined; } return d; })}
                   onDelete={() => { update((d) => ({ ...d, edges: d.edges.filter((e) => e.id !== selEdge.id) })); setSel(null); }}
+                  onBranch={() => startBranch(selEdge.id)}
                   onDone={() => setSel(null)}
                 />
               )}
