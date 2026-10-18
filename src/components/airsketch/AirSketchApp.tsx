@@ -12,7 +12,6 @@ import {
   type Node,
   type NodeChange,
 } from "@xyflow/react";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, Plus, Redo2, RotateCcw, Save, Send, Spline, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
@@ -21,25 +20,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { isNitrogenEquipment, preloadEquipmentImages, TYPE_LABELS } from "@/lib/airsketch/config";
-import { applyToolCalls, nodeName, normalizeDiagram, removeNode, renumber, SAMPLE_CALLS } from "@/lib/airsketch/apply";
+import { nodeName, removeNode, renumber } from "@/lib/airsketch/apply";
 import { computeLayout, COL_W } from "@/lib/airsketch/layout";
-import { facingHandle, repairSplitJunctions } from "@/lib/airsketch/pipe-routing";
-import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
-import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
-import { emptyDiagram, type Diagram, type DEdge, type DNode, type NodeType, type ToolCall } from "@/lib/airsketch/types";
-import { useSpeech } from "@/hooks/use-speech";
+import { facingHandle } from "@/lib/airsketch/pipe-routing";
+import { type Diagram, type DEdge, type DNode, type NodeType } from "@/lib/airsketch/types";
 import { useHistory } from "@/hooks/use-diagram-history";
+import { useDiagramLibrary, NUMS } from "@/hooks/use-diagram-library";
+import { useDiagramFiles } from "@/hooks/use-diagram-files";
+import { useAiCommands } from "@/hooks/use-ai-commands";
 import { NodeEditor } from "./NodeEditor";
 import { EdgeEditor } from "./EdgeEditor";
 import { AddEdgeDialog } from "./AddEdgeDialog";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 import { DottedLines } from "./dotted-lines";
 import { DiagramLibrary } from "./DiagramLibrary";
-import { newId, readCurrentId, readLibrary, upsert, writeCurrentId, writeLibrary, type SavedDiagram } from "@/lib/airsketch/library";
 import type { DLineEnd } from "@/lib/airsketch/types";
-
-const STORAGE = "airsketch:diagram:v1";
-const NUMS = "airsketch:numbers:v1";
 
 // Pipes keep the exact dots they were dragged between. Every spot on a card has
 // an "in" and an "out" dot stacked together; a pipe's start must be an "out" dot
@@ -59,14 +54,6 @@ const toTargetHandle = (h: string | null | undefined) => {
   return (TARGET_AT[side] ?? side) + (m[2] ?? "1");
 };
 
-interface LogEntry {
-  id: number;
-  text: string;
-  status: "pending" | "ok" | "nochange" | "error";
-  summary: string[];
-  error?: string | undefined;
-}
-
 type Sel = { kind: "node" | "edge"; id: string } | null;
 
 function pipeColor(token = "--pipe") {
@@ -84,123 +71,17 @@ function Editor() {
   const [showNums, setShowNums] = useState(true);
   const [lineSel, setLineSel] = useState<string | null>(null);
   const eraseSel = useRef<string[]>([]);
-  const interpretFn = useServerFn(interpret);
   const [sel, setSel] = useState<Sel>(null);
   const [addingFrom, setAddingFrom] = useState<string | null>(null);
-  const [log, setLog] = useState<LogEntry[]>([]);
-  const [text, setText] = useState("");
   const [edgeDialog, setEdgeDialog] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [busy, setBusy] = useState(0);
-  const loaded = useRef(false);
-  const queue = useRef<Promise<void>>(Promise.resolve());
-  const logId = useRef(1);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const [library, setLibrary] = useState<SavedDiagram[]>([]);
-  const [currentId, setCurrentId] = useState("");
-  const [libOpen, setLibOpen] = useState(false);
-  const prepare = (data: Partial<Diagram>) => {
-    const saved = normalizeDiagram({ ...emptyDiagram(), ...data });
-    const { pos } = computeLayout(saved);
-    const boxes = new Map(saved.nodes.map((n) => {
-      const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id) ?? { x: 0, y: 0 };
-      return [n.id, { ...p, w: n.w ?? 176, h: n.h ?? 168 }] as const;
-    }));
-    return repairSplitJunctions(saved, boxes);
-  };
 
   // Warm the browser cache with every stock photo on first open.
   useEffect(() => {
     preloadEquipmentImages();
   }, []);
 
-  // load + autosave
-  useEffect(() => {
-    setShowNums(localStorage.getItem(NUMS) !== "off");
-    let start = emptyDiagram();
-    try {
-      const raw = localStorage.getItem(STORAGE);
-      if (raw) start = prepare(JSON.parse(raw));
-    } catch { /* ignore */ }
-    let list = readLibrary();
-    let id = readCurrentId();
-    if (!id || !list.some((x) => x.id === id)) {
-      id = newId();
-      list = upsert(list, id, start);
-    } else {
-      const entry = list.find((x) => x.id === id);
-      if (entry && !localStorage.getItem(STORAGE)) start = prepare(entry.diagram);
-    }
-    h.reset(start);
-    setLibrary(list);
-    setCurrentId(id);
-    writeCurrentId(id);
-    loaded.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    if (!loaded.current || !currentId) return;
-    localStorage.setItem(STORAGE, JSON.stringify(diagram));
-    const t = setTimeout(() => {
-      setLibrary((list) => {
-        const next = upsert(list, currentId, diagram);
-        writeLibrary(next);
-        return next;
-      });
-    }, 400);
-    return () => clearTimeout(t);
-  }, [diagram, currentId]);
-
-  const switchTo = (id: string, d: Diagram, list: SavedDiagram[]) => {
-    writeLibrary(list);
-    setLibrary(list);
-    setCurrentId(id);
-    writeCurrentId(id);
-    setSel(null);
-    h.reset(d);
-  };
-  const saveCurrent = () => upsert(library, currentId, h.ref.current);
-  // Explicit save to My diagrams (diagrams also autosave).
-  const saveNow = () => {
-    const next = saveCurrent();
-    writeLibrary(next);
-    setLibrary(next);
-    toast.success(`Saved "${h.ref.current.title || "Untitled system"}"`);
-  };
-  const openDiagram = (id: string) => {
-    if (id === currentId) return setLibOpen(false);
-    const list = saveCurrent();
-    const entry = list.find((x) => x.id === id);
-    if (!entry) return;
-    switchTo(id, prepare(entry.diagram), list);
-    setLibOpen(false);
-    toast.success(`Opened "${entry.title}"`);
-  };
-  const newDiagram = () => {
-    const id = newId();
-    const d = emptyDiagram();
-    switchTo(id, d, upsert(saveCurrent(), id, d));
-    setLibOpen(false);
-    toast.success("New diagram started");
-  };
-  const duplicateDiagram = (id: string) => {
-    const list = saveCurrent();
-    const src = list.find((x) => x.id === id);
-    if (!src) return;
-    const copy = { ...structuredClone(src.diagram), title: `${src.title} (copy)` };
-    const next = upsert(list, newId(), copy);
-    writeLibrary(next);
-    setLibrary(next);
-    toast.success("Diagram duplicated");
-  };
-  const deleteDiagram = (id: string) => {
-    const list = saveCurrent().filter((x) => x.id !== id);
-    if (id !== currentId) { writeLibrary(list); setLibrary(list); return; }
-    const nextEntry = [...list].sort((a, b) => b.updatedAt - a.updatedAt)[0];
-    if (nextEntry) switchTo(nextEntry.id, prepare(nextEntry.diagram), list);
-    else { const nid = newId(); const d = emptyDiagram(); switchTo(nid, d, upsert(list, nid, d)); }
-  };
+  const { library, setLibrary, currentId, libOpen, setLibOpen, saveCurrent, saveNow, openDiagram, newDiagram, duplicateDiagram, deleteDiagram } = useDiagramLibrary(h, diagram, setShowNums, setSel);
 
   // React Flow nodes derived from the diagram
   const color = useMemo(() => pipeColor(), []);
@@ -478,49 +359,7 @@ function Editor() {
     return () => clearTimeout(t);
   }, [count, rf]);
 
-  // commands
-  const runCommand = useCallback((utter: string, existingId?: number) => {
-    const id = existingId ?? logId.current++;
-    if (existingId) setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "pending", error: undefined } : e)));
-    else setLog((l) => [{ id, text: utter, status: "pending", summary: [] }, ...l]);
-    setBusy((b) => b + 1);
-    return (queue.current = queue.current.then(async () => {
-      try {
-        const res = (await interpretFn({ data: { utterance: utter, diagram: h.ref.current } })) as InterpretResult;
-        if (!res.ok) throw new Error(res.error);
-        const calls = JSON.parse(res.callsJson) as ToolCall[];
-        if (calls.length === 0) {
-          setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "nochange", summary: ["No change made"] } : e)));
-          return;
-        }
-        const { diagram: next, summary } = applyToolCalls(h.ref.current, calls);
-        h.commit(next);
-        setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "ok", summary } : e)));
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Request failed";
-        toast.error("Couldn't apply that command", { description: msg });
-        setLog((l) => l.map((e) => (e.id === id ? { ...e, status: "error", error: msg } : e)));
-      } finally {
-        setBusy((b) => b - 1);
-      }
-    }));
-  }, [h, interpretFn]);
-
-  const onUtterance = (utter: string) => runCommand(utter);
-  const speech = useSpeech(onUtterance);
-
-  const send = () => {
-    const t = text.trim();
-    if (!t) return;
-    setText("");
-    runCommand(t);
-  };
-
-  const runSample = () => {
-    const { diagram: next, summary } = applyToolCalls(h.ref.current, SAMPLE_CALLS);
-    h.commit(next);
-    setLog((l) => [{ id: logId.current++, text: "Sample system", status: "ok", summary }, ...l]);
-  };
+  const { log, text, setText, busy, runCommand, speech, send, runSample } = useAiCommands(h);
 
   // manual edits
   const onDragStop = (_: unknown, node: Node, dragged: Node[] = [node]) => {
@@ -1028,39 +867,7 @@ function Editor() {
     toast("Drag from a blue dot to another machine.");
   };
 
-  // save / load / export
-  const fileBase = (diagram.title || "airsketch").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "airsketch";
-  const saveJson = () => {
-    const blob = new Blob([JSON.stringify(diagram, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    download(url, `${fileBase}.json`);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  const loadJson = async (f: File) => {
-    try {
-      const data = JSON.parse(await f.text());
-      if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error("Not an AirSketch file");
-      const saved = normalizeDiagram({ ...emptyDiagram(), ...data });
-      const { pos } = computeLayout(saved);
-      const boxes = new Map(saved.nodes.map((n) => {
-        const p = n.locked && n.x !== undefined ? { x: n.x, y: n.y ?? 0 } : pos.get(n.id) ?? { x: 0, y: 0 };
-        return [n.id, { ...p, w: n.w ?? 176, h: n.h ?? 168 }] as const;
-      }));
-      h.commit(repairSplitJunctions(saved, boxes));
-      toast.success("Diagram loaded");
-    } catch (e) {
-      toast.error("Couldn't load file", { description: e instanceof Error ? e.message : undefined });
-    }
-  };
-  const exportPng = async () => {
-    try {
-      const { url } = await renderDiagramPng(rfNodes, diagram.title);
-      download(url, `${fileBase}.png`);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Export failed"); }
-  };
-  const doPdf = async () => {
-    try { await exportPdf(rfNodes, diagram.title, `${fileBase}.pdf`); } catch (e) { toast.error(e instanceof Error ? e.message : "Export failed"); }
-  };
+  const { fileRef, saveJson, loadJson, exportPng, doPdf } = useDiagramFiles(h, diagram, rfNodes);
 
   // keyboard undo/redo
   useEffect(() => {
