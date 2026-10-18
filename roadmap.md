@@ -1,3 +1,3 @@
 # Refactor roadmap
-- [ ] Extract the three editors and the history hook unchanged.
-- [ ] Verify npm test and unchanged code bodies.
+- [x] Extract the three editors and the history hook unchanged.
+- [x] Verify npm test and unchanged code bodies.
