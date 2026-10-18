@@ -8,7 +8,6 @@ import {
   Position,
   useInternalNode,
   useNodeId,
-  useReactFlow,
   useStore,
   useUpdateNodeInternals,
   type EdgeProps,
@@ -195,30 +194,24 @@ export function EquipmentNode({ id, data, selected }: NodeProps<EquipmentNodeT>)
 
 /** Draggable dot at a pipe's midpoint, like the connection dots on a card's
  *  sides: drag it onto another pipe to join the two pipes there. */
-function PipeDot({ edgeId, x, y, selected, onDrop, onStart, onTap, lift = 18, plus, onEnter, onLeave }: { edgeId: string; x: number; y: number; selected?: boolean | undefined; onDrop?: ((edgeId: string, sx: number, sy: number, fx: number, fy: number) => void) | undefined; onStart?: ((edgeId: string, fx: number, fy: number) => void) | undefined; onTap?: ((edgeId: string, fx: number, fy: number) => void) | undefined; lift?: number; plus?: boolean; onEnter?: () => void; onLeave?: () => void }) {
+function PipeDot({ edgeId, x, y, selected, onDrop, onStart, onTap }: { edgeId: string; x: number; y: number; selected?: boolean | undefined; onDrop?: ((edgeId: string, sx: number, sy: number, fx: number, fy: number) => void) | undefined; onStart?: ((edgeId: string, fx: number, fy: number) => void) | undefined; onTap?: ((edgeId: string, fx: number, fy: number) => void) | undefined }) {
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
-  // Freeze the spot where the drag began so the handle doesn't slide while dragging.
-  const at = useRef({ x, y });
-  if (!drag) at.current = { x, y };
-  const px = at.current.x, py = at.current.y;
   return (
     <div
       className={cn(
         "nodrag nopan pointer-events-auto absolute flex h-8 w-8 cursor-crosshair items-center justify-center rounded-full transition-opacity",
         selected || drag ? "opacity-100" : "opacity-60 hover:opacity-100",
       )}
-      style={{ transform: `translate(-50%, -50%) translate(${px + (drag?.dx ?? 0)}px, ${py + (drag?.dy ?? 0)}px)`, zIndex: 10 }}
+      style={{ transform: `translate(-50%, -50%) translate(${x + (drag?.dx ?? 0)}px, ${y + (drag?.dy ?? 0)}px)`, zIndex: 10 }}
       title="Drag onto another pipe to join them, or click then click another pipe"
-      onPointerEnter={onEnter}
-      onPointerLeave={() => { if (!start.current) onLeave?.(); }}
       onPointerDown={(e) => {
         e.stopPropagation();
         e.preventDefault();
         start.current = { x: e.clientX, y: e.clientY };
         (e.target as HTMLElement).setPointerCapture(e.pointerId);
         setDrag({ dx: 0, dy: 0 });
-        onStart?.(edgeId, px, py + lift);
+        onStart?.(edgeId, x, y + 18);
       }}
       // The dot lives inside its pipe; keep the click from selecting/cancelling on that pipe.
       onClick={(e) => e.stopPropagation()}
@@ -230,17 +223,12 @@ function PipeDot({ edgeId, x, y, selected, onDrop, onStart, onTap, lift = 18, pl
         const s = start.current;
         start.current = null;
         setDrag(null);
-        // Report the point on the pipe itself (the midpoint dot sits above it).
-        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 4) onDrop?.(edgeId, e.clientX, e.clientY, px, py + lift);
-        else if (s) onTap?.(edgeId, px, py + lift);
-        onLeave?.();
+        // The dot sits 18px above the pipe; report the point on the pipe itself.
+        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 4) onDrop?.(edgeId, e.clientX, e.clientY, x, y + 18);
+        else if (s) onTap?.(edgeId, x, y + 18);
       }}
     >
-      {plus ? (
-        <div className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-pipe bg-card text-sm font-bold leading-none text-pipe shadow">+</div>
-      ) : (
-        <div className="h-4 w-4 rounded-full border border-pipe bg-card" />
-      )}
+      <div className="h-4 w-4 rounded-full border border-pipe bg-card" />
     </div>
   );
 }
@@ -293,7 +281,6 @@ function boxOf(n: ReturnType<typeof useInternalNode>): Box | null {
 }
 
 export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
-  const rf = useReactFlow();
   // Ends always sit on the dots; overlapping pipes get their middle run nudged
   // sideways (perpendicular to the pipe) so parallel pipes draw as separate lines.
   const off = props.data?.offset ?? 0;
@@ -404,27 +391,6 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     };
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
   };
-  // Hover branch handle: project the cursor onto the nearest straight run.
-  const [hover, setHover] = useState<Pt | null>(null);
-  const leaveT = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const keepHover = () => { if (leaveT.current) clearTimeout(leaveT.current); leaveT.current = null; };
-  const dropHover = () => { keepHover(); leaveT.current = setTimeout(() => setHover(null), 250); };
-  const onHoverMove = (e: { clientX: number; clientY: number }) => {
-    keepHover();
-    const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    let best: Pt | null = null, bd = Infinity;
-    for (let j = 1; j < pts.length; j++) {
-      const a = pts[j - 1]!, b = pts[j]!;
-      const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
-      if (l2 < 1) continue;
-      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
-      const q = { x: a.x + dx * t, y: a.y + dy * t };
-      const d = Math.hypot(q.x - p.x, q.y - p.y);
-      if (d < bd) { bd = d; best = q; }
-    }
-    if (best) setHover(best);
-  };
-  useEffect(() => () => keepHover(), []);
   const size = props.data?.size ?? null;
   // Straight runs of the drawn pipe (start → end), each may carry its own diameter.
   const runs = pts.slice(1).map((p, i) => ({ a: pts[i]!, b: p })).filter((r) => Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y) > 0.5);
@@ -449,17 +415,6 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
         }}
         {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})}
       />
-      {!drag && (
-        <path
-          d={path}
-          fill="none"
-          stroke="transparent"
-          strokeWidth={22}
-          style={{ pointerEvents: "stroke" }}
-          onPointerMove={onHoverMove}
-          onPointerLeave={dropHover}
-        />
-      )}
       {(props.selected || drag) && pts.slice(1).map((b, j) => {
         const a = pts[j]!;
         const horiz = Math.abs(a.y - b.y) < 0.5;
@@ -496,12 +451,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
             </div>
           ))}
           {/* The join dot sits just above the size tag so neither covers the other. */}
-          {/* Branch handle: follows the cursor along the pipe; falls back to the midpoint. */}
-          {hover ? (
-            <PipeDot edgeId={props.id} x={hover.x} y={hover.y} lift={0} plus selected onDrop={props.data?.onDotDrop} onStart={props.data?.onDotStart} onTap={props.data?.onDotTap} onEnter={keepHover} onLeave={dropHover} />
-          ) : (
-            <PipeDot edgeId={props.id} x={lx} y={ly - 18} selected={props.selected} onDrop={props.data?.onDotDrop} onStart={props.data?.onDotStart} onTap={props.data?.onDotTap} />
-          )}
+          <PipeDot edgeId={props.id} x={lx} y={ly - 18} selected={props.selected} onDrop={props.data?.onDotDrop} onStart={props.data?.onDotStart} onTap={props.data?.onDotTap} />
         </EdgeLabelRenderer>
       )}
     </>

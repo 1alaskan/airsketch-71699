@@ -17,7 +17,7 @@ export function usePipeConnections({ rf, update, setSel, setAddingFrom, joinPipe
    *  along that pipe to line up with it so the branch meets as a square tee. */
   const nearestPipeAt = (sx: number, sy: number, excludeEdgeId?: string, align?: { x: number; y: number }) => {
     let hit: { id: string; x: number; y: number } | null = null;
-    let best = 60;
+    let best = 40;
     const pts: { id: string; x: number; y: number }[] = [];
     for (const el of Array.from(document.querySelectorAll<SVGGElement>(".react-flow__edge"))) {
       const id = el.getAttribute("data-id");
