@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   ConnectionMode,
@@ -15,23 +15,23 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, MoveHorizontal, Plus, Redo2, RotateCcw, Save, Send, Spline, Trash2, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
+  Download, FolderOpen, Eraser, FileText, Image as ImageIcon, Mic, MicOff, Plus, Redo2, RotateCcw, Save, Send, Spline, Type, Minus, Undo2, Upload, X, Sparkles, Loader2, ListOrdered,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { isNitrogenEquipment, KNOWN_MODELS, NODE_TYPES, preloadEquipmentImages, TYPE_LABELS } from "@/lib/airsketch/config";
-import { applyToolCalls, formatSize, nodeName, normalizeDiagram, removeNode, renumber, SAMPLE_CALLS } from "@/lib/airsketch/apply";
+import { isNitrogenEquipment, preloadEquipmentImages, TYPE_LABELS } from "@/lib/airsketch/config";
+import { applyToolCalls, nodeName, normalizeDiagram, removeNode, renumber, SAMPLE_CALLS } from "@/lib/airsketch/apply";
 import { computeLayout, COL_W } from "@/lib/airsketch/layout";
 import { facingHandle, repairSplitJunctions } from "@/lib/airsketch/pipe-routing";
 import { interpret, type InterpretResult } from "@/lib/airsketch/interpret.functions";
 import { download, exportPdf, renderDiagramPng } from "@/lib/airsketch/export";
 import { emptyDiagram, type Diagram, type DEdge, type DNode, type NodeType, type ToolCall } from "@/lib/airsketch/types";
 import { useSpeech } from "@/hooks/use-speech";
+import { useHistory } from "@/hooks/use-diagram-history";
+import { NodeEditor } from "./NodeEditor";
+import { EdgeEditor } from "./EdgeEditor";
+import { AddEdgeDialog } from "./AddEdgeDialog";
 import { edgeTypes, nodeTypes, type PipeEdgeT } from "./flow-parts";
 import { DottedLines } from "./dotted-lines";
 import { DiagramLibrary } from "./DiagramLibrary";
@@ -68,39 +68,6 @@ interface LogEntry {
 }
 
 type Sel = { kind: "node" | "edge"; id: string } | null;
-
-function useHistory() {
-  const [state, setState] = useState<{ past: Diagram[]; present: Diagram; future: Diagram[] }>({
-    past: [], present: emptyDiagram(), future: [],
-  });
-  const ref = useRef(state.present);
-  ref.current = state.present;
-  const commit = useCallback((next: Diagram) => {
-    ref.current = next;
-    setState((s) => ({ past: [...s.past.slice(-99), s.present], present: next, future: [] }));
-  }, []);
-  const replace = useCallback((next: Diagram) => {
-    ref.current = next;
-    setState((s) => ({ ...s, present: next }));
-  }, []);
-  const undo = useCallback(() => setState((s) => {
-    if (!s.past.length) return s;
-    const prev = s.past[s.past.length - 1]!;
-    ref.current = prev;
-    return { past: s.past.slice(0, -1), present: prev, future: [s.present, ...s.future] };
-  }), []);
-  const redo = useCallback(() => setState((s) => {
-    if (!s.future.length) return s;
-    const next = s.future[0]!; const rest = s.future.slice(1);
-    ref.current = next;
-    return { past: [...s.past, s.present], present: next, future: rest };
-  }), []);
-  const reset = useCallback((next: Diagram) => {
-    ref.current = next;
-    setState({ past: [], present: next, future: [] });
-  }, []);
-  return { diagram: state.present, ref, commit, replace, reset, undo, redo, canUndo: state.past.length > 0, canRedo: state.future.length > 0 };
-}
 
 function pipeColor(token = "--pipe") {
   if (typeof window === "undefined") return "currentColor";
@@ -1562,210 +1529,6 @@ function Editor() {
         onAdd={(source, target, size, dashed) => update((d) => { const id = `e${d.seq++}`; d.edges.push({ id, source, target, size, ...(dashed ? { dashed: true } : {}) }); d.lastRef = id; return d; })}
       />
     </div>
-  );
-}
-
-function NodeEditor({ node, onChange, onDelete, onUnlock, onAddPipe, onDone }: {
-  node: Diagram["nodes"][number];
-  onChange: (f: Partial<Diagram["nodes"][number]>) => void;
-  onDelete: () => void;
-  onUnlock: () => void;
-  onAddPipe: () => void;
-  onDone: () => void;
-}) {
-  const [model, setModel] = useState(node.model ?? "");
-  const [notes, setNotes] = useState(node.notes);
-
-  // Enter saves what you typed and closes the Equipment panel.
-  // In Notes, Enter starts a new line — press Cmd/Ctrl+Enter there to save and close.
-  const save = () => {
-    const m = model.trim();
-    const f: Partial<Diagram["nodes"][number]> = {};
-    if (m !== (node.model ?? "")) f.model = m || null;
-    if (notes !== node.notes) f.notes = notes;
-    if (Object.keys(f).length > 0) onChange(f);
-  };
-  const finish = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-    const t = e.target as HTMLElement;
-    // Enter inside the Type dropdown opens or picks from it — don't close the panel.
-    if (t.matches('button[role="combobox"]') || t.closest('[role="listbox"], [data-radix-popper-content-wrapper]')) return;
-    if (t.tagName === "TEXTAREA" && !(e.metaKey || e.ctrlKey)) return;
-    e.preventDefault();
-    save();
-    onDone();
-  };
-  return (
-    <div className="space-y-3" onKeyDown={finish}>
-      <div className="space-y-1">
-        <Label className="text-xs">Type</Label>
-        <Select value={node.type} onValueChange={(v) => onChange(v === "valve" && !node.label.trim() ? { type: v as NodeType, label: "Valve" } : { type: v as NodeType })}>
-          <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {NODE_TYPES.map((t) => <SelectItem key={t} value={t}>{TYPE_LABELS[t] ?? t}</SelectItem>)}
-            {!NODE_TYPES.includes(node.type) && <SelectItem value={node.type}>{TYPE_LABELS[node.type] ?? node.type}</SelectItem>}
-          </SelectContent>
-        </Select>
-        {node.type === "compressor" && (
-          <div className="flex gap-1.5 pt-1.5">
-            {([["tank-mounted", "Tank mounted"], ["piston", "Piston"]] as const).map(([v, label]) => (
-              <button
-                key={v}
-                className={cn("flex-1 rounded border px-2 py-1 text-xs hover:bg-accent", node.variant === v ? "border-primary bg-accent font-medium" : "bg-background")}
-                onClick={() => onChange({ variant: node.variant === v ? undefined : v })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="space-y-1">
-        <Label className="text-xs">Model</Label>
-        <Input
-          value={model}
-          placeholder="Unknown"
-          onChange={(e) => setModel(e.target.value)}
-          onBlur={() => model.trim() !== (node.model ?? "") && onChange({ model: model.trim() || null })}
-          className="font-mono"
-        />
-        <div className="flex flex-wrap gap-1 pt-1">
-          {KNOWN_MODELS.map((m) => (
-            <button key={m.model} className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent", node.model === m.model && "border-primary bg-accent")}
-              onClick={() => { setModel(m.model); onChange({ model: m.model, type: m.type }); }}>{m.model}</button>
-          ))}
-        </div>
-      </div>
-      <div className="space-y-1">
-        <Label className="text-xs">Notes</Label>
-        <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== node.notes && onChange({ notes })} />
-      </div>
-      <div className="space-y-1">
-
-        <div className="flex items-center justify-between">
-          <Label className="text-xs">Size</Label>
-          <span className="font-mono text-xs text-muted-foreground">
-            {node.w ? `${Math.round(node.w)} × ${Math.round(node.h ?? 0)} px` : "Default"}
-          </span>
-        </div>
-        <Button size="sm" variant="outline" className="w-full" disabled={!node.w}
-          onClick={() => onChange({ w: undefined, h: undefined })}>
-          <RotateCcw /> Reset size
-        </Button>
-      </div>
-      <Button size="sm" variant="outline" className="w-full" onClick={onAddPipe}><Plus /> Add pipe — drag to another machine</Button>
-      <div className="flex justify-between gap-2">
-        {node.locked ? <Button size="sm" variant="ghost" onClick={onUnlock}>Auto-position</Button> : <span />}
-        <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
-      </div>
-    </div>
-  );
-}
-
-const SIZES = ["1/4", "3/8", "1/2", "3/4", "1", "1-1/4", "1-1/2", "2", "2-1/2", "3", "4"];
-
-function EdgeEditor({ label, size, runs, segmentSizes, onSegmentChange, dashed, onToggleDashed, onChange, onDelete, onDone, onStraighten }: { label: string; size: string | null; runs: number; segmentSizes: (string | null)[]; onSegmentChange: (i: number, s: string | null) => void; dashed: boolean; onToggleDashed: () => void; onChange: (s: string | null) => void; onDelete: () => void; onDone: () => void; onStraighten: () => void }) {
-  const [v, setV] = useState(size ?? "");
-
-  // Enter saves the size you typed (or picks the size you're sitting on) and closes the Pipe panel.
-  const save = () => {
-    const m = v.trim();
-    if (m !== (size ?? "")) onChange(m || null);
-  };
-  const finish = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-    const t = e.target as HTMLElement;
-    const chip = t.closest("button[data-size]");
-    // Enter while sitting on a size chip: apply that size, then close.
-    if (chip) {
-      e.preventDefault();
-      const s = chip.getAttribute("data-size");
-      if (s) { setV(s); onChange(s); }
-      onDone();
-      return;
-    }
-    // Other buttons (Delete pipe) keep their normal Enter behaviour.
-    if (t.tagName === "BUTTON") return;
-    e.preventDefault();
-    save();
-    onDone();
-  };
-  return (
-    <div className="space-y-3" onKeyDown={finish}>
-      <p className="font-mono text-xs text-muted-foreground">{label}</p>
-      <div className="space-y-1">
-        <Label className="text-xs">Pipe size (inches)</Label>
-        <Input value={v} placeholder="Unknown" className="font-mono" onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (size ?? "") && onChange(v.trim() || null)} />
-        <div className="flex flex-wrap gap-1 pt-1">
-          {SIZES.map((s) => (
-            <button key={s} data-size={s} className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent", size === s && "border-primary bg-accent")} onClick={() => { setV(s); onChange(s); }}>{formatSize(s)}</button>
-          ))}
-        </div>
-      </div>
-      {runs > 1 && (
-        <div className="space-y-1.5">
-          <Label className="text-xs">Each straight length</Label>
-          {Array.from({ length: runs }, (_, i) => {
-            const cur = segmentSizes[i] ?? null;
-            return (
-              <div key={i} className="flex items-center gap-2">
-                <span className="w-14 shrink-0 text-xs text-muted-foreground">Length {i + 1}</span>
-                <select className="h-7 flex-1 rounded border bg-background px-1 font-mono text-xs" value={cur ?? ""}
-                  onChange={(e) => onSegmentChange(i, e.target.value || null)}>
-                  <option value="">Same as pipe{size ? ` (${formatSize(size)})` : ""}</option>
-                  {SIZES.map((s) => <option key={s} value={s}>{formatSize(s)}</option>)}
-                </select>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <div className="flex justify-between gap-2">
-        <Button size="sm" variant="outline" onClick={onStraighten}><MoveHorizontal /> Straighten</Button>
-        <Button size="sm" variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>
-      </div>
-    </div>
-  );
-}
-
-function AddEdgeDialog({ open, onOpenChange, nodes, onAdd }: {
-  open: boolean; onOpenChange: (o: boolean) => void; nodes: { id: string; num: number | undefined; type: string }[]; onAdd: (s: string, t: string, size: string | null, dashed: boolean) => void;
-}) {
-  const [s, setS] = useState("");
-  const [t, setT] = useState("");
-  const [size, setSize] = useState("");
-  const [dashed, setDashed] = useState(false);
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader><DialogTitle>Add pipe</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          {[["From", s, setS], ["To", t, setT]].map(([l, v, set]) => (
-            <div key={l as string} className="space-y-1">
-              <Label className="text-xs">{l as string}</Label>
-              <Select value={v as string} onValueChange={set as (v: string) => void}>
-                <SelectTrigger><SelectValue placeholder="Choose equipment" /></SelectTrigger>
-                <SelectContent>
-                  {nodes.map((n) => (
-                    <SelectItem key={n.id} value={n.id}>
-                      <span className="font-mono text-xs text-muted-foreground">{n.num ?? "?"}</span>
-                      <span className="ml-2">{n.type}</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ))}
-          <div className="space-y-1">
-            <Label className="text-xs">Pipe size (inches, optional)</Label>
-            <Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. 1" className="font-mono" />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button disabled={!s || !t || s === t} onClick={() => { onAdd(s, t, size.trim() || null, dashed); onOpenChange(false); setS(""); setT(""); setSize(""); setDashed(false); }}>{dashed ? "Add dotted line" : "Add pipe"}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
