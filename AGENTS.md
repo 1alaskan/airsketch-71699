@@ -23,3 +23,4 @@
 - Hand-dragged pipe sections persist as DEdge.route corner points; PipeEdge re-pins the ends to live dots so the route stays square, and Straighten clears it.
 - Keep NodeEditor, EdgeEditor (including SIZES), and AddEdgeDialog in their own airsketch component files, and useHistory in src/hooks/use-diagram-history.ts with its existing API; this separates editor concerns without changing behavior.
 - Keep Editor's diagram library, file operations, and AI commands in use-diagram-library, use-diagram-files, and use-ai-commands hooks with their existing code and callback dependencies; this separates concerns without changing behavior.
+- Keep canvas connections, selection/clipboard, and annotations in their named hooks, with canvas derivation and node dragging in supporting modules and unchanged markup in EditorView; the editor model wires these together without changing ref dispatch, effect order, or dependencies.
