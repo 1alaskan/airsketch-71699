@@ -64,10 +64,11 @@ export function splitManualPipe(d: Diagram, edgeId: string, points: Point[], p: 
   const junction = addLooseJunction(d, hit.point);
   const node = d.nodes.find((n) => n.id === junction);
   if (node) node.open = undefined;
-  const before = [...points.slice(0, hit.index + 1), hit.point];
-  const after = [hit.point, ...points.slice(hit.index + 1)];
+  const atCorner = points[hit.index + 1]?.x === hit.point.x && points[hit.index + 1]?.y === hit.point.y;
+  const before = [...points.slice(0, hit.index + 1), hit.point].filter((p, i, all) => i === 0 || p.x !== all[i - 1]?.x || p.y !== all[i - 1]?.y);
+  const after = [hit.point, ...points.slice(hit.index + 1)].filter((p, i, all) => i === 0 || p.x !== all[i - 1]?.x || p.y !== all[i - 1]?.y);
   const halves: DEdge[] = [];
-  for (const [route, source, target, offset] of [[before, edge.source, junction, 0], [after, junction, edge.target, hit.index]] as const) {
+  for (const [route, source, target, offset] of [[before, edge.source, junction, 0], [after, junction, edge.target, hit.index + (atCorner ? 1 : 0)]] as const) {
     const a = route[0], b = route.at(-1);
     if (!a || !b) continue;
     const id = addManualSection(d, source, target, a, b, edge.size);

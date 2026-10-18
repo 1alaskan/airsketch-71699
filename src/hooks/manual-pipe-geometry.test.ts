@@ -40,6 +40,13 @@ describe("controlled manual pipe runs", () => {
     expect(d.edges).toHaveLength(1);
     expect(d.nodes).toHaveLength(0);
   });
+  it("branches at a corner without zero-length runs or shifted diameters", () => {
+    const d = emptyDiagram();
+    d.edges.push({ id: "old", source: "a", target: "b", size: null, segmentSizes: ["1", "2"] });
+    splitManualPipe(d, "old", [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], { x: 100, y: 0 });
+    expect(d.edges.map((e) => e.route?.length)).toEqual([2, 2]);
+    expect(d.edges.map((e) => e.segmentSizes)).toEqual([["1"], ["2"]]);
+  });
   it("reads a rendered square pipe path without dropping its corners", () => {
     expect(pipePoints("M0 0 L100 0 L100 100")).toEqual([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]);
   });
