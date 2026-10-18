@@ -127,6 +127,7 @@ export function useEditorModel() {
   // manual edits
   const onDragStop = createNodeDragHandler({ h, rf, update, setDragging, nearestPipeAt: (...args) => nearestPipeAt(...args), spliceJunction: (...args) => spliceJunction(...args) });
   const { dragFrom, connectedRef, dragStartPt, snapHint, setSnapHint, snapActive, joinFrom, joinFromRef, setJoinFrom, cursor, setCursor, nearestPipeAt, startSnap, spliceJunction, onConnect, onReconnect, onConnectEnd, onReconnectEnd } = usePipeConnections({ rf, update, setSel, setAddingFrom, joinPipesRef, dotStartRef, dotTapRef, routeRef, moveRef });
+  const addNode = (type: NodeType = "compressor", label = "") => {
     const d = structuredClone(h.ref.current);
     const id = `n${d.seq++}`;
     // stand alone: no pipes, dropped just right of the flow line, pinned so it never joins it

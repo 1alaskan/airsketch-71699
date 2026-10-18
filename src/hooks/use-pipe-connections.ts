@@ -314,6 +314,5 @@ export function usePipeConnections({ rf, update, setSel, setAddingFrom, joinPipe
     });
     if (msg) toast.success(msg);
   };
-  const addNode = (type: NodeType = "compressor", label = "") => {
   return { dragFrom, connectedRef, dragStartPt, snapHint, setSnapHint, snapExclude, snapActive, joinFrom, joinFromRef, setJoinFrom, cursor, setCursor, nearestPipeAt, nearestRef, startSnap, spliceJunction, onConnect, onReconnect, eventPoint, onConnectEnd, onReconnectEnd };
 }
