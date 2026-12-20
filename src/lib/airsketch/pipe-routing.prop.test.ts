@@ -1,6 +1,12 @@
+// @vitest-environment node
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { initAvoidRouter } from "./avoid-router";
 import { straightPipeRoute, type PipeBox } from "./pipe-routing";
+
+beforeAll(async () => {
+  await initAvoidRouter();
+});
 
 type Point = { x: number; y: number };
 

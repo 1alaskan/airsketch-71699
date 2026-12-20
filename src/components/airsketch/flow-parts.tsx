@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
-  getSmoothStepPath,
   Handle,
   NodeResizer,
   Position,
@@ -11,6 +10,7 @@ import {
   useStore,
   useUpdateNodeInternals,
   type EdgeProps,
+  type InternalNode,
   type Node,
   type NodeProps,
   type Edge,
@@ -18,7 +18,19 @@ import {
 import { cn } from "@/lib/utils";
 import { isTankText, modelImageUrl, photoIsTall, tankCapacity, TYPE_LABELS, withoutCapacity } from "@/lib/airsketch/config";
 import { formatSize } from "@/lib/airsketch/apply";
-import { pathHitsBoxes, straightPipeRoute } from "@/lib/airsketch/pipe-routing";
+import {
+  AVOID_ROUTING_CONFIG,
+  initAvoidRouter,
+  isAvoidRouterReady,
+  padEquipmentBoxesSafely,
+  routePipesWithAvoid,
+  simplifyOrthogonalPoints,
+  waypointsFromSavedRoute,
+  type AvoidPipeInput,
+  type AvoidRouteResult,
+  type Point,
+} from "@/lib/airsketch/avoid-router";
+import type { PipeBox } from "@/lib/airsketch/pipe-routing";
 import type { DNode } from "@/lib/airsketch/types";
 import { EquipmentIcon, PlantIcon } from "./icons";
 
@@ -233,46 +245,11 @@ function PipeDot({ edgeId, x, y, selected, onDrop, onStart, onTap }: { edgeId: s
   );
 }
 
-type Box = { x: number; y: number; w: number; h: number };
-type Pt = { x: number; y: number };
-function polyOf(path: string): Pt[] {
-  return [...path.matchAll(/[ML]\s*(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
-}
-function simplifyRoute(pts: Pt[]): Pt[] {
-  const out: Pt[] = [];
-  for (const p of pts) {
-    const last = out[out.length - 1], prev = out[out.length - 2];
-    if (last && Math.abs(last.x - p.x) < 0.5 && Math.abs(last.y - p.y) < 0.5) continue;
-    if (last && prev && ((Math.abs(prev.x - last.x) < 0.5 && Math.abs(last.x - p.x) < 0.5) || (Math.abs(prev.y - last.y) < 0.5 && Math.abs(last.y - p.y) < 0.5))) out.pop();
-    out.push({ ...p });
-  }
-  return out;
-}
-/** Keep a saved route square while its ends follow the live connection dots. */
-function repinRoute(route: Pt[], s: Pt, t: Pt): Pt[] {
-  const r = route.map((p) => ({ ...p }));
-  if (r.length === 2) {
-    if (Math.abs(s.x - t.x) < 0.5 || Math.abs(s.y - t.y) < 0.5) return [s, t];
-    const horiz = Math.abs(r[0]!.y - r[1]!.y) < 0.5;
-    return horiz ? [s, { x: (s.x + t.x) / 2, y: s.y }, { x: (s.x + t.x) / 2, y: t.y }, t] : [s, { x: s.x, y: (s.y + t.y) / 2 }, { x: t.x, y: (s.y + t.y) / 2 }, t];
-  }
-  const n = r.length;
-  const h0 = Math.abs(r[0]!.y - r[1]!.y) < 0.5, hn = Math.abs(r[n - 1]!.y - r[n - 2]!.y) < 0.5;
-  r[0] = { ...s }; r[n - 1] = { ...t };
-  if (h0) r[1]!.y = s.y; else r[1]!.x = s.x;
-  if (hn) r[n - 2]!.y = t.y; else r[n - 2]!.x = t.x;
-  return r;
-}
-function polyPath(pts: Pt[]): [string, number, number] {
-  let best = -1, lx = pts[0]?.x ?? 0, ly = pts[0]?.y ?? 0;
-  pts.slice(1).forEach((b, i) => {
-    const a = pts[i]!;
-    const l = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-    if (l > best) { best = l; lx = (a.x + b.x) / 2; ly = (a.y + b.y) / 2; }
-  });
-  return [pts.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" "), lx, ly];
-}
-function boxOf(n: ReturnType<typeof useInternalNode>): Box | null {
+type Pt = Point;
+
+const HANDLE_FRACTIONS = [0.2, 0.5, 0.8] as const;
+
+function boxOf(n: InternalNode | undefined): PipeBox | null {
   if (!n) return null;
   const w = n.measured?.width ?? n.width ?? 0;
   const h = n.measured?.height ?? n.height ?? 0;
@@ -280,92 +257,235 @@ function boxOf(n: ReturnType<typeof useInternalNode>): Box | null {
   return { x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w, h };
 }
 
+function handlePointOf(
+  node: InternalNode | undefined,
+  handleId: string | null | undefined,
+  kind: "source" | "target",
+): Pt | null {
+  if (!node) return null;
+  const pos = node.internals.positionAbsolute;
+  const bounds = node.internals.handleBounds;
+  const list = kind === "source" ? bounds?.source : bounds?.target;
+  const hb = (handleId ? list?.find((h) => h.id === handleId) : undefined) ?? list?.[0];
+  if (hb) {
+    if (node.type === "junction") {
+      return { x: pos.x + hb.x + hb.width / 2, y: pos.y + hb.y + hb.height / 2 };
+    }
+    switch (hb.position) {
+      case Position.Left:
+        return { x: pos.x + hb.x, y: pos.y + hb.y + hb.height / 2 };
+      case Position.Right:
+        return { x: pos.x + hb.x + hb.width, y: pos.y + hb.y + hb.height / 2 };
+      case Position.Top:
+        return { x: pos.x + hb.x + hb.width / 2, y: pos.y + hb.y };
+      case Position.Bottom:
+        return { x: pos.x + hb.x + hb.width / 2, y: pos.y + hb.y + hb.height };
+    }
+  }
+  const w = node.measured?.width ?? node.width ?? (node.type === "junction" ? 14 : BASE_W);
+  const h = node.measured?.height ?? node.height ?? (node.type === "junction" ? 14 : BASE_H);
+  if (node.type === "junction") return { x: pos.x + w / 2, y: pos.y + h / 2 };
+
+  const dot = AVOID_ROUTING_CONFIG.handleDotOffset;
+  const id = handleId ?? (kind === "source" ? "s1" : "t1");
+  const idx = Math.min(2, Math.max(0, Number(id.slice(-1)) || 1));
+  const frac = HANDLE_FRACTIONS[idx] ?? 0.5;
+  if (id.startsWith("ls") || id.startsWith("t") && !id.startsWith("tt") && !id.startsWith("tb")) {
+    return { x: pos.x - dot, y: pos.y + h * frac };
+  }
+  if (id.startsWith("s") && !id.startsWith("st") && !id.startsWith("sb") || id.startsWith("rt")) {
+    return { x: pos.x + w + dot, y: pos.y + h * frac };
+  }
+  if (id.startsWith("tt") || id.startsWith("st")) {
+    return { x: pos.x + w * frac, y: pos.y - dot };
+  }
+  return { x: pos.x + w * frac, y: pos.y + h + dot };
+}
+
+type LiveDragOverride = {
+  waypoints?: Pt[];
+  shift?: Pt;
+};
+
+type PipeRoutingContextValue = {
+  routes: Map<string, AvoidRouteResult>;
+  setLiveOverride: (edgeId: string, override: LiveDragOverride | null) => void;
+};
+
+const PipeRoutingContext = createContext<PipeRoutingContextValue>({
+  routes: new Map(),
+  setLiveOverride: () => {},
+});
+
+/**
+ * Routes every pipe in the diagram together in a single libavoid pass whenever
+ * equipment positions/sizes or edges change. Must render inside ReactFlowProvider.
+ */
+export function PipeRoutingProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(() => isAvoidRouterReady());
+  const [liveOverrides, setLiveOverrides] = useState<Record<string, LiveDragOverride>>({});
+
+  useEffect(() => {
+    if (ready) return;
+    let alive = true;
+    void initAvoidRouter().then(() => {
+      if (alive) setReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ready]);
+
+  const setLiveOverride = useCallback((edgeId: string, override: LiveDragOverride | null) => {
+    setLiveOverrides((prev) => {
+      if (!override) {
+        if (!(edgeId in prev)) return prev;
+        const next = { ...prev };
+        delete next[edgeId];
+        return next;
+      }
+      return { ...prev, [edgeId]: override };
+    });
+  }, []);
+
+  const nodeLookup = useStore((state) => state.nodeLookup);
+  const edges = useStore((state) => state.edges);
+
+  // Narrow structural key so we only re-route when equipment geometry or edges
+  // actually change (not on zoom, pan, or selection updates).
+  const layoutKey = useStore((state) => {
+    const nodeSig = [...state.nodeLookup.values()]
+      .map((n) => {
+        const p = n.internals.positionAbsolute;
+        const w = n.measured?.width ?? n.width ?? 0;
+        const h = n.measured?.height ?? n.height ?? 0;
+        return `${n.id}:${n.type}:${p.x},${p.y},${w},${h}`;
+      })
+      .join(";");
+    const edgeSig = state.edges
+      .map((e) => {
+        const r = (e.data as PipeEdgeT["data"] | undefined)?.route;
+        const rSig = r?.map((pt) => `${pt.x},${pt.y}`).join(",") ?? "";
+        return `${e.id}:${e.source}:${e.sourceHandle ?? ""}:${e.target}:${e.targetHandle ?? ""}:${rSig}`;
+      })
+      .join(";");
+    return `${nodeSig}|${edgeSig}`;
+  });
+
+  const routes = useMemo(() => {
+    void layoutKey;
+    const map = new Map<string, AvoidRouteResult>();
+    if (!ready || edges.length === 0) return map;
+
+    const equipmentIds: string[] = [];
+    const rawBoxes: PipeBox[] = [];
+    const indexById = new Map<string, number>();
+
+    for (const node of nodeLookup.values()) {
+      if (node.type !== "equipment") continue;
+      const box = boxOf(node);
+      if (!box) continue;
+      indexById.set(node.id, rawBoxes.length);
+      equipmentIds.push(node.id);
+      rawBoxes.push(box);
+    }
+    void equipmentIds;
+
+    const paddedBoxes = padEquipmentBoxesSafely(rawBoxes, AVOID_ROUTING_CONFIG.handleDotOffset);
+
+    const pipeEdgeIds: string[] = [];
+    const pipeInputs: AvoidPipeInput[] = [];
+
+    for (const edge of edges) {
+      const sNode = nodeLookup.get(edge.source);
+      const tNode = nodeLookup.get(edge.target);
+      const sIdx = sNode?.type === "equipment" ? (indexById.get(edge.source) ?? null) : null;
+      const tIdx = tNode?.type === "equipment" ? (indexById.get(edge.target) ?? null) : null;
+
+      let sPt = handlePointOf(sNode, edge.sourceHandle, "source");
+      let tPt = handlePointOf(tNode, edge.targetHandle, "target");
+      if (!sPt || !tPt) continue;
+
+      const override = liveOverrides[edge.id];
+      if (override?.shift) {
+        sPt = { x: sPt.x + override.shift.x, y: sPt.y + override.shift.y };
+        tPt = { x: tPt.x + override.shift.x, y: tPt.y + override.shift.y };
+      }
+
+      const savedRoute = (edge.data as PipeEdgeT["data"] | undefined)?.route;
+      const waypoints = override?.waypoints ?? waypointsFromSavedRoute(savedRoute);
+
+      pipeEdgeIds.push(edge.id);
+      pipeInputs.push({
+        id: edge.id,
+        sourceIdx: sIdx,
+        targetIdx: tIdx,
+        ends: { source: sPt, target: tPt },
+        ...(waypoints.length > 0 ? { waypoints } : {}),
+      });
+    }
+
+    if (pipeInputs.length === 0) return map;
+
+    const routed = routePipesWithAvoid(paddedBoxes, pipeInputs);
+    for (let i = 0; i < pipeEdgeIds.length; i++) {
+      const res = routed[i];
+      if (res) map.set(pipeEdgeIds[i]!, res);
+    }
+    return map;
+  }, [ready, layoutKey, liveOverrides, nodeLookup, edges]);
+
+  const value = useMemo(() => ({ routes, setLiveOverride }), [routes, setLiveOverride]);
+  return <PipeRoutingContext.Provider value={value}>{children}</PipeRoutingContext.Provider>;
+}
+
 export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
-  // Ends always sit on the dots; overlapping pipes get their middle run nudged
-  // sideways (perpendicular to the pipe) so parallel pipes draw as separate lines.
-  const off = props.data?.offset ?? 0;
+  const { routes, setLiveOverride } = useContext(PipeRoutingContext);
   const sNode = useInternalNode(props.source);
   const tNode = useInternalNode(props.target);
-  // A pipe union is an invisible join, not a card: routes must run to the join
-  // itself, and no pipe should steer around something it can't see.
   const sUnion = sNode?.type === "junction";
+  const tUnion = tNode?.type === "junction";
   const isOpen = (n: typeof sNode) => !!(n?.data as { node?: DNode } | undefined)?.node?.open;
   const bothOpen = isOpen(sNode) && isOpen(tNode);
-  const tUnion = tNode?.type === "junction";
-  const joinPoint = (x: number, y: number): Box => ({ x: x - 1, y: y - 1, w: 2, h: 2 });
-  const sBox = sUnion ? joinPoint(props.sourceX, props.sourceY) : boxOf(sNode);
-  const tBox = tUnion ? joinPoint(props.targetX, props.targetY) : boxOf(tNode);
-  const growBox = (b: Box): Box => ({ x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 });
-  const sRoute = sUnion || !sBox ? sBox : growBox(sBox);
-  const tRoute = tUnion || !tBox ? tBox : growBox(tBox);
-  const nodeLookup = useStore((state) => state.nodeLookup);
-  // Subscribe to live geometry as other equipment moves or resizes.
-  const geometry = useStore((state) => [...state.nodeLookup.values()].map((n) => `${n.id}:${n.internals.positionAbsolute.x},${n.internals.positionAbsolute.y},${n.measured?.width},${n.measured?.height}`).join(";"));
-  void geometry;
-  const obstacles = [...nodeLookup.values()].filter((n) => n.id !== props.source && n.id !== props.target && n.type !== "junction").flatMap((n) => {
-    const box = boxOf(n);
-    return box ? [box] : [];
-  });
-  let path: string;
-  let lx: number;
-  let ly: number;
-  if (props.data?.straight && sRoute && tRoute) {
-    // Grow end boxes by the dot offset so the arrowhead stops just outside the
-    // card border (like normal pipes) instead of being hidden under the card.
-    [path, lx, ly] = straightPipeRoute(sRoute, tRoute, obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
-  } else if (props.data?.orthogonal) {
-    [path, lx, ly] = getSmoothStepPath({
-      ...props,
-      borderRadius: 0,
-      ...(off ? {
-        centerX: (props.sourceX + props.targetX) / 2 + off,
-        centerY: (props.sourceY + props.targetY) / 2 + off,
-      } : {}),
-    });
-  } else if (off) {
-    const dx = props.targetX - props.sourceX;
-    const dy = props.targetY - props.sourceY;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = (-dy / len) * off;
-    const ny = (dx / len) * off;
-    const x1 = props.sourceX + dx * 0.35 + nx;
-    const y1 = props.sourceY + dy * 0.35 + ny;
-    const x2 = props.sourceX + dx * 0.65 + nx;
-    const y2 = props.sourceY + dy * 0.65 + ny;
-    path = `M ${props.sourceX} ${props.sourceY} L ${x1} ${y1} L ${x2} ${y2} L ${props.targetX} ${props.targetY}`;
-    lx = (x1 + x2) / 2;
-    ly = (y1 + y2) / 2;
-  } else {
-    [path, lx, ly] = getSmoothStepPath({ ...props, borderRadius: 10 });
-  }
-  // Never let a pipe cut through another card: detour around it instead.
-  if (!props.data?.straight && sRoute && tRoute && pathHitsBoxes(path, obstacles)) {
-    const [p2, x2, y2] = straightPipeRoute(sRoute, tRoute, obstacles, { source: { x: props.sourceX, y: props.sourceY }, target: { x: props.targetX, y: props.targetY } });
-    if (p2 && !pathHitsBoxes(p2, obstacles)) { path = p2; lx = x2; ly = y2; }
-  }
-  // Hand-shaped routes and live segment drags draw as a square polyline.
+
+  const routed = routes.get(props.id);
+  const src = { x: props.sourceX, y: props.sourceY };
+  const tgt = { x: props.targetX, y: props.targetY };
+  const path = routed?.path ?? "";
+  const pts: Pt[] = routed?.points ?? [];
+  const lx = routed?.labelX ?? (src.x + tgt.x) / 2;
+  const ly = routed?.labelY ?? (src.y + tgt.y) / 2;
+
   const zoom = useStore((st) => st.transform[2]);
-  const [drag, setDrag] = useState<Pt[] | null>(null);
-  const src = { x: props.sourceX, y: props.sourceY }, tgt = { x: props.targetX, y: props.targetY };
-  const saved = props.data?.route;
-  let pts: Pt[] = saved && saved.length >= 2 ? repinRoute(saved, src, tgt) : simplifyRoute(polyOf(path.includes("Q") ? getSmoothStepPath({ ...props, borderRadius: 0 })[0] : path));
-  if (drag) pts = drag;
-  if (drag || (saved && saved.length >= 2)) [path, lx, ly] = polyPath(pts);
+  const [draggingSeg, setDraggingSeg] = useState(false);
+
   const startSegDrag = (i: number, e: React.PointerEvent<Element>) => {
     e.stopPropagation(); e.preventDefault();
     if (bothOpen) {
       // A pipe with two loose ends moves as one piece when its body is dragged.
-      const base0 = pts.map((p) => ({ ...p }));
       const sx0 = e.clientX, sy0 = e.clientY;
       let ddx = 0, ddy = 0;
       const el0 = e.currentTarget as Element;
       el0.setPointerCapture(e.pointerId);
-      const mv = (ev: Event) => { const pe = ev as PointerEvent; ddx = (pe.clientX - sx0) / zoom; ddy = (pe.clientY - sy0) / zoom; setDrag(base0.map((p) => ({ x: p.x + ddx, y: p.y + ddy }))); };
-      const up0 = () => { el0.removeEventListener("pointermove", mv); el0.removeEventListener("pointerup", up0); setDrag(null); if (Math.abs(ddx) + Math.abs(ddy) > 1) props.data?.onMove?.(props.id, ddx, ddy); };
+      setDraggingSeg(true);
+      const mv = (ev: Event) => {
+        const pe = ev as PointerEvent;
+        ddx = (pe.clientX - sx0) / zoom;
+        ddy = (pe.clientY - sy0) / zoom;
+        setLiveOverride(props.id, { shift: { x: ddx, y: ddy } });
+      };
+      const up0 = () => {
+        el0.removeEventListener("pointermove", mv);
+        el0.removeEventListener("pointerup", up0);
+        setDraggingSeg(false);
+        setLiveOverride(props.id, null);
+        if (Math.abs(ddx) + Math.abs(ddy) > 1) props.data?.onMove?.(props.id, ddx, ddy);
+      };
       el0.addEventListener("pointermove", mv); el0.addEventListener("pointerup", up0);
       return;
     }
     const base = pts.map((p) => ({ ...p }));
+    if (base.length < 2) return;
     const horiz = Math.abs(base[i]!.y - base[i + 1]!.y) < 0.5;
     // Moving an end run would pull the pipe off its dot: add a short stub first.
     let k = i;
@@ -377,17 +497,20 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
     let latest = base;
     const el = e.currentTarget as Element;
     el.setPointerCapture(e.pointerId);
-    const move = (ev: Event) => { const pe = ev as PointerEvent; {
+    setDraggingSeg(true);
+    const move = (ev: Event) => {
+      const pe = ev as PointerEvent;
       let v = orig + (horiz ? pe.clientY - sy : pe.clientX - sx) / zoom;
       const near = snaps.find((s2) => Math.abs(s2 - v) < 8);
       if (near !== undefined) v = near;
       latest = base.map((p, j) => (j === k || j === k + 1 ? (horiz ? { x: p.x, y: v } : { x: v, y: p.y }) : p));
-      setDrag(latest);
-    } };
+      setLiveOverride(props.id, { waypoints: waypointsFromSavedRoute(latest) });
+    };
     const up = () => {
       el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up);
-      setDrag(null);
-      if (latest !== base) props.data?.onRoute?.(props.id, simplifyRoute(latest));
+      setDraggingSeg(false);
+      setLiveOverride(props.id, null);
+      if (latest !== base) props.data?.onRoute?.(props.id, simplifyOrthogonalPoints(latest));
     };
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
   };
@@ -415,7 +538,7 @@ export function PipeEdge(props: EdgeProps<PipeEdgeT>) {
         }}
         {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})}
       />
-      {(props.selected || drag) && pts.slice(1).map((b, j) => {
+      {(props.selected || draggingSeg) && pts.slice(1).map((b, j) => {
         const a = pts[j]!;
         const horiz = Math.abs(a.y - b.y) < 0.5;
         const len = horiz ? Math.abs(b.x - a.x) : Math.abs(b.y - a.y);

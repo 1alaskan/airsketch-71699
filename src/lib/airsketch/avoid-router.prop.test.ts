@@ -1,8 +1,14 @@
 // @vitest-environment node
 import * as fc from "fast-check";
 import { beforeAll, describe, expect, it } from "vitest";
-import { initAvoidRouter, routePipesWithAvoid } from "./avoid-router";
-import { straightPipeRoute, type PipeBox } from "./pipe-routing";
+import {
+  initAvoidRouter,
+  padEquipmentBoxesSafely,
+  routePipesWithAvoid,
+  waypointsFromSavedRoute,
+} from "./avoid-router";
+import { emptyDiagram, type Diagram } from "./types";
+import type { PipeBox } from "./pipe-routing";
 
 type Point = { x: number; y: number };
 
@@ -248,70 +254,152 @@ describe("routePipesWithAvoid Stage 1 property-based tests", () => {
     );
   });
 
-  it("benchmark: compares pass rate and speed against straightPipeRoute on 200 shared layouts", async () => {
-    const samples = await fc.sample(layoutArb, { numRuns: 200, seed: 42 });
-    const totalPipes = samples.reduce((sum, s) => sum + s.pipes.length, 0);
+  it("routes saved diagrams with hand-dragged DEdge.route bends while obeying rules 4, 5, and 6", () => {
+    const diagram: Diagram = {
+      ...emptyDiagram(),
+      title: "Saved hand-dragged diagram",
+      nodes: [
+        { id: "n1", type: "compressor", model: "GA11", label: "", notes: "", locked: true, x: 0, y: 0, w: 176, h: 168 },
+        { id: "n2", type: "dryer", model: "FX", label: "", notes: "", locked: true, x: 300, y: 0, w: 176, h: 168 },
+        { id: "n3", type: "receiver", model: "Tank", label: "", notes: "", locked: true, x: 600, y: 0, w: 176, h: 168 },
+      ],
+      edges: [
+        {
+          id: "e1",
+          source: "n1",
+          target: "n3",
+          size: '1"',
+          // Hand-dragged detour looping cleanly below the middle dryer (n2)
+          route: [
+            { x: 184, y: 84 },
+            { x: 240, y: 84 },
+            { x: 240, y: 240 },
+            { x: 540, y: 240 },
+            { x: 540, y: 84 },
+            { x: 592, y: 84 },
+          ],
+        },
+        {
+          id: "e2",
+          source: "n1",
+          target: "n3",
+          size: '1/2"',
+          // Stale hand-dragged waypoint that now sits inside obstacle n2 — router must still avoid n2
+          route: [
+            { x: 184, y: 120 },
+            { x: 380, y: 80 },
+            { x: 592, y: 120 },
+          ],
+        },
+      ],
+    };
 
-    let oldEmpty = 0;
-    let oldDiag = 0;
-    let oldHit = 0;
-    const tOld0 = performance.now();
-    for (const { boxes, pipes } of samples) {
-      for (const pipe of pipes) {
-        const source = boxes[pipe.sourceIdx]!;
-        const target = boxes[pipe.targetIdx]!;
-        const obstacles = boxes.filter((_, i) => i !== pipe.sourceIdx && i !== pipe.targetIdx);
-        const [path] = straightPipeRoute(source, target, obstacles, pipe.ends);
-        if (!path.trim()) {
-          oldEmpty++;
-          continue;
-        }
-        const pts = parsePathPoints(path);
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1]!;
-          const b = pts[i]!;
-          if (a.x !== b.x && a.y !== b.y) oldDiag++;
-          if (obstacles.some((o) => segmentIntersectsBoxInterior(a, b, o))) oldHit++;
-        }
-      }
-    }
-    const oldMs = performance.now() - tOld0;
+    const rawBoxes: PipeBox[] = diagram.nodes.map((n) => ({
+      x: n.x ?? 0,
+      y: n.y ?? 0,
+      w: n.w ?? 176,
+      h: n.h ?? 168,
+    }));
+    const paddedBoxes = padEquipmentBoxesSafely(rawBoxes);
+    const idxById = new Map(diagram.nodes.map((n, i) => [n.id, i]));
 
-    let newEmpty = 0;
-    let newDiag = 0;
-    let newHit = 0;
-    const tNew0 = performance.now();
-    for (const { boxes, pipes } of samples) {
-      const routes = routePipesWithAvoid(boxes, pipes);
-      for (let pi = 0; pi < routes.length; pi++) {
-        const route = routes[pi]!;
-        const pipe = pipes[pi]!;
-        if (!route.path.trim()) {
-          newEmpty++;
-          continue;
-        }
-        const pts = parsePathPoints(route.path);
-        const obstacles = boxes.filter((_, i) => i !== pipe.sourceIdx && i !== pipe.targetIdx);
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1]!;
-          const b = pts[i]!;
-          if (a.x !== b.x && a.y !== b.y) newDiag++;
-          if (obstacles.some((o) => segmentIntersectsBoxInterior(a, b, o))) newHit++;
-        }
-      }
-    }
-    const newMs = performance.now() - tNew0;
-
-    console.log(
-      `[BENCHMARK 200 layouts / ${totalPipes} pipes]`,
-      JSON.stringify({
-        old: { ms: Number(oldMs.toFixed(2)), msPerLayout: Number((oldMs / samples.length).toFixed(3)), empty: oldEmpty, diag: oldDiag, hit: oldHit },
-        avoid: { ms: Number(newMs.toFixed(2)), msPerLayout: Number((newMs / samples.length).toFixed(3)), empty: newEmpty, diag: newDiag, hit: newHit },
+    const routes = routePipesWithAvoid(
+      paddedBoxes,
+      diagram.edges.map((e) => {
+        const sIdx = idxById.get(e.source)!;
+        const tIdx = idxById.get(e.target)!;
+        return {
+          id: e.id,
+          sourceIdx: sIdx,
+          targetIdx: tIdx,
+          ends: {
+            source: e.route![0]!,
+            target: e.route!.at(-1)!,
+          },
+          waypoints: waypointsFromSavedRoute(e.route),
+        };
       }),
     );
 
-    expect(newEmpty).toBe(0);
-    expect(newDiag).toBe(0);
-    expect(newHit).toBe(0);
+    expect(routes).toHaveLength(2);
+    for (let pi = 0; pi < routes.length; pi++) {
+      const route = routes[pi]!;
+      const edge = diagram.edges[pi]!;
+      // Rule 4: non-empty path
+      expect(route.path.trim()).not.toBe("");
+      const pts = parsePathPoints(route.path);
+      expect(pts.length).toBeGreaterThanOrEqual(2);
+
+      const sIdx = idxById.get(edge.source)!;
+      const tIdx = idxById.get(edge.target)!;
+      const obstacles = rawBoxes.filter((_, i) => i !== sIdx && i !== tIdx);
+
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1]!;
+        const b = pts[i]!;
+        // Rule 5: orthogonal only
+        expect(a.x === b.x || a.y === b.y).toBe(true);
+        // Rule 6: never passes through other equipment
+        for (const obs of obstacles) {
+          expect(segmentIntersectsBoxInterior(a, b, obs)).toBe(false);
+        }
+      }
+    }
+
+    // e1's valid hand-dragged waypoints at y=240 should be honored
+    expect(routes[0]!.points.some((p) => Math.abs(p.y - 240) < 2)).toBe(true);
+  });
+
+  it("routes a 30-equipment, 40-pipe layout cleanly and smoothly", () => {
+    const boxes: PipeBox[] = [];
+    for (let row = 0; row < 5; row++) {
+      for (let col = 0; col < 6; col++) {
+        boxes.push({
+          x: col * 260,
+          y: row * 240,
+          w: 176,
+          h: 168,
+        });
+      }
+    }
+    const pipes: GeneratedPipe[] = [];
+    // 25 horizontal neighbor pipes + 15 cross-row/bypass pipes = 40 pipes
+    for (let i = 0; i < 30 && pipes.length < 25; i++) {
+      if ((i + 1) % 6 !== 0) {
+        pipes.push({ sourceIdx: i, targetIdx: i + 1 });
+      }
+    }
+    for (let k = 0; pipes.length < 40; k++) {
+      const src = (k * 3) % 30;
+      const tgt = (src + 7 + (k % 5)) % 30;
+      pipes.push({ sourceIdx: src, targetIdx: tgt });
+    }
+
+    const padded = padEquipmentBoxesSafely(boxes);
+    // Warmup + measure
+    routePipesWithAvoid(padded, pipes);
+    const t0 = performance.now();
+    const routes = routePipesWithAvoid(padded, pipes);
+    const elapsedMs = performance.now() - t0;
+
+    expect(routes).toHaveLength(40);
+    for (let pi = 0; pi < routes.length; pi++) {
+      const r = routes[pi]!;
+      const p = pipes[pi]!;
+      expect(r.path.trim()).not.toBe("");
+      const pts = parsePathPoints(r.path);
+      expect(pts.length).toBeGreaterThanOrEqual(2);
+      const obstacles = boxes.filter((_, i) => i !== p.sourceIdx && i !== p.targetIdx);
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1]!;
+        const b = pts[i]!;
+        expect(a.x === b.x || a.y === b.y).toBe(true);
+        for (const obs of obstacles) {
+          expect(segmentIntersectsBoxInterior(a, b, obs)).toBe(false);
+        }
+      }
+    }
+    // Single full-layout routing pass should stay fast enough for interactive dragging
+    expect(elapsedMs).toBeLessThan(200);
   });
 });

@@ -10,7 +10,7 @@ import { NUMS } from "@/hooks/use-diagram-library";
 import { NodeEditor } from "./NodeEditor";
 import { EdgeEditor } from "./EdgeEditor";
 import { AddEdgeDialog } from "./AddEdgeDialog";
-import { edgeTypes, nodeTypes } from "./flow-parts";
+import { edgeTypes, nodeTypes, PipeRoutingProvider } from "./flow-parts";
 import { DottedLines } from "./dotted-lines";
 import { DiagramLibrary } from "./DiagramLibrary";
 import type { useEditorModel } from "@/hooks/use-editor-model";
@@ -54,6 +54,7 @@ export function renderEditor({ manual, startBranch, diagram, h, setLibrary, save
         {/* Canvas */}
         <div className="relative h-[55dvh] min-h-0 bg-canvas md:h-auto md:flex-[7]"
           onPointerMoveCapture={manual.move} onClickCapture={manual.click} onDoubleClickCapture={manual.doubleClick}>
+          <PipeRoutingProvider>
           <ReactFlow
             className={cn(!dragging && "rf-auto", (eraseMode || manual.run) && "cursor-crosshair")}
             nodes={rfNodes}
@@ -124,6 +125,7 @@ export function renderEditor({ manual, startBranch, diagram, h, setLibrary, save
             <Controls showInteractive={false} position="bottom-left" />
             <DottedLines lines={diagram.lines ?? []} nitrogenEdges={built.nitrogenEdgeIds} selectedId={lineSel} version={rfNodes} onSelect={(id) => { setLineSel(id); if (id) setSel(null); }} onChange={changeLine} onDelete={deleteLine} />
           </ReactFlow>
+          </PipeRoutingProvider>
           {manual.run && manual.tip && (() => {
             const points = [...manual.run.points, manual.tip].map((p) => rf.flowToScreenPosition(p));
             const end = points.at(-1);

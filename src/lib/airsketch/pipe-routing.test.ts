@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment node
+import { beforeAll, describe, expect, it } from "vitest";
+import { initAvoidRouter } from "./avoid-router";
 import { facingHandle, repairSplitJunctions, straightPipeRoute } from "./pipe-routing";
 import { emptyDiagram } from "./types";
+
+beforeAll(async () => {
+  await initAvoidRouter();
+});
 
 describe("straightened pipes", () => {
   const a = { x: 0, y: 0, w: 176, h: 168 };

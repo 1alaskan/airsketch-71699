@@ -1,19 +1,46 @@
-import { AvoidLib, type Avoid, type ConnDirFlags, type ShapeRef } from "libavoid-js";
+import { AvoidLib, type Avoid, type ConnDirFlags, type ConnEndLike, type ShapeRef } from "libavoid-js";
 import type { PipeBox } from "./pipe-routing";
 
 export type Point = { x: number; y: number };
 
+/** Single source of truth for all pipe routing clearances, spacing, and penalties. */
+export const AVOID_ROUTING_CONFIG = {
+  /** Preferred buffer distance around equipment boxes (px). */
+  defaultClearance: 12,
+  /** Progressive clearance fallback steps when equipment cards are tightly packed (px). */
+  clearanceFallbackSteps: [12, 6, 2, 0.5, 0] as const,
+  /** Preferred spacing between nudged parallel pipe segments (px). */
+  nudgingDistance: 10,
+  /** Minimum nudging spacing used during tight-clearance fallback (px). */
+  minNudgingDistance: 2,
+  /** Distance connection dots sit outside equipment card borders (px). */
+  handleDotOffset: 8,
+  /** Penalty per bend to prefer simpler orthogonal runs. */
+  segmentPenalty: 50,
+  /** Penalty per pipe crossing. */
+  crossingPenalty: 100,
+  /** Small preference for center auto-pins over off-center pins when unobstructed. */
+  offCenterPinCost: 4,
+  /** Proportional positions of auto-pins along each side of an equipment box. */
+  autoPinFractions: [0.25, 0.5, 0.75] as const,
+} as const;
+
 export interface AvoidPipeInput {
   id?: string;
-  sourceIdx: number;
-  targetIdx: number;
-  ends?: { source: Point; target: Point };
+  /** Index into `boxes`, or `null` when this end is a free/junction point in `ends.source`. */
+  sourceIdx: number | null;
+  /** Index into `boxes`, or `null` when this end is a free/junction point in `ends.target`. */
+  targetIdx: number | null;
+  /** Optional explicit endpoint coordinates (connection dot or junction point). */
+  ends?: { source?: Point; target?: Point };
+  /** Optional interior waypoints (e.g. hand-dragged bends from DEdge.route). */
+  waypoints?: readonly Point[];
 }
 
 export interface AvoidRouteOptions {
-  /** Preferred buffer distance around equipment boxes (default 12). */
+  /** Preferred buffer distance around equipment boxes (defaults to AVOID_ROUTING_CONFIG.defaultClearance). */
   clearance?: number;
-  /** Preferred spacing between nudged parallel segments (default 8). */
+  /** Preferred spacing between nudged parallel segments (defaults to AVOID_ROUTING_CONFIG.nudgingDistance). */
   nudgingDistance?: number;
 }
 
@@ -25,18 +52,22 @@ export interface AvoidRouteResult {
   clearanceUsed: number;
 }
 
-const DEFAULT_CLEARANCE = 12;
-const DEFAULT_NUDGING_DISTANCE = 8;
 const AUTO_PIN_CLASS = 1;
-const PIN_FRACTIONS = [0.25, 0.5, 0.75] as const;
 
 let loadPromise: Promise<void> | null = null;
+
+/** Synchronous check for whether the libavoid WASM module is ready. */
+export function isAvoidRouterReady(): boolean {
+  return AvoidLib.avoidLib !== undefined;
+}
 
 /** Load the libavoid WebAssembly module once. Safe to call multiple times. */
 export async function initAvoidRouter(wasmPath?: string): Promise<void> {
   if (AvoidLib.avoidLib) return;
+  const resolvedPath =
+    wasmPath ?? (typeof window !== "undefined" ? "/libavoid.wasm" : undefined);
   if (!loadPromise) {
-    loadPromise = AvoidLib.load(wasmPath).catch((err) => {
+    loadPromise = AvoidLib.load(resolvedPath).catch((err) => {
       loadPromise = null;
       throw err;
     });
@@ -48,6 +79,15 @@ function clamp(v: number, lo: number, hi: number): number {
   return lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
 }
 
+function pointInsideBox(pt: Point, box: PipeBox, pad = 0): boolean {
+  return (
+    pt.x > box.x - pad &&
+    pt.x < box.x + box.w + pad &&
+    pt.y > box.y - pad &&
+    pt.y < box.y + box.h + pad
+  );
+}
+
 function borderDirections(Avoid: Avoid, box: PipeBox, pt: Point): ConnDirFlags {
   const eps = 1;
   let dirs = 0;
@@ -55,7 +95,18 @@ function borderDirections(Avoid: Avoid, box: PipeBox, pt: Point): ConnDirFlags {
   if (pt.x >= box.x + box.w - eps) dirs |= Avoid.ConnDirFlag.ConnDirRight;
   if (pt.y <= box.y + eps) dirs |= Avoid.ConnDirFlag.ConnDirUp;
   if (pt.y >= box.y + box.h - eps) dirs |= Avoid.ConnDirFlag.ConnDirDown;
-  return dirs || Avoid.ConnDirFlag.ConnDirAll;
+  if (dirs) return dirs;
+
+  // Point sits slightly inside the box: choose the nearest border side.
+  const dLeft = Math.abs(pt.x - box.x);
+  const dRight = Math.abs(box.x + box.w - pt.x);
+  const dTop = Math.abs(pt.y - box.y);
+  const dBottom = Math.abs(box.y + box.h - pt.y);
+  const min = Math.min(dLeft, dRight, dTop, dBottom);
+  if (min === dLeft) return Avoid.ConnDirFlag.ConnDirLeft;
+  if (min === dRight) return Avoid.ConnDirFlag.ConnDirRight;
+  if (min === dTop) return Avoid.ConnDirFlag.ConnDirUp;
+  return Avoid.ConnDirFlag.ConnDirDown;
 }
 
 function addAutoPins(
@@ -75,7 +126,7 @@ function addAutoPins(
   ];
 
   for (const side of sides) {
-    for (const frac of PIN_FRACTIONS) {
+    for (const frac of AVOID_ROUTING_CONFIG.autoPinFractions) {
       const [fx, fy] = side.coords(frac);
       const px = Math.round(fx * box.w * 2) / 2;
       const py = Math.round(fy * box.h * 2) / 2;
@@ -88,17 +139,16 @@ function addAutoPins(
         directions: side.dir,
       });
       pin.setExclusive(false);
-      // Prefer center pins slightly when unobstructed.
-      if (frac !== 0.5) pin.setConnectionCost(4);
+      if (frac !== 0.5) pin.setConnectionCost(AVOID_ROUTING_CONFIG.offCenterPinCost);
     }
   }
 }
 
-function simplifyOrthogonalPoints(raw: readonly Point[]): Point[] {
+export function simplifyOrthogonalPoints(raw: readonly Point[]): Point[] {
   const deduped: Point[] = [];
   for (const p of raw) {
     const prev = deduped.at(-1);
-    if (!prev || prev.x !== p.x || prev.y !== p.y) {
+    if (!prev || Math.abs(prev.x - p.x) > 1e-6 || Math.abs(prev.y - p.y) > 1e-6) {
       deduped.push({ x: p.x, y: p.y });
     }
   }
@@ -122,7 +172,7 @@ function isOrthogonal(points: readonly Point[]): boolean {
   return true;
 }
 
-function segmentIntersectsBoxInterior(a: Point, b: Point, box: PipeBox): boolean {
+export function segmentIntersectsBoxInterior(a: Point, b: Point, box: PipeBox): boolean {
   const xMin = box.x;
   const xMax = box.x + box.w;
   const yMin = box.y;
@@ -164,8 +214,8 @@ function segmentIntersectsBoxInterior(a: Point, b: Point, box: PipeBox): boolean
 function routeHitsObstacles(
   points: readonly Point[],
   boxes: readonly PipeBox[],
-  sourceIdx: number,
-  targetIdx: number,
+  sourceIdx: number | null,
+  targetIdx: number | null,
 ): boolean {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!;
@@ -178,7 +228,7 @@ function routeHitsObstacles(
   return false;
 }
 
-function labelAnchor(points: readonly Point[]): { x: number; y: number } {
+function labelAnchor(points: readonly Point[]): Point {
   let longest = -1;
   let lx = points[0]?.x ?? 0;
   let ly = points[0]?.y ?? 0;
@@ -199,19 +249,62 @@ function toSvgPath(points: readonly Point[]): string {
   return points.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" ");
 }
 
+/** Extract interior waypoints from a saved DEdge.route polyline. */
+export function waypointsFromSavedRoute(route?: readonly Point[]): Point[] {
+  if (!route || route.length < 3) return [];
+  return simplifyOrthogonalPoints(route).slice(1, -1);
+}
+
+/**
+ * Expand equipment boxes outward by up to `maxPad` (e.g. handleDotOffset) so
+ * connection dots sit directly on the shape border, while clamping each box's
+ * expansion so non-overlapping cards never become overlapping shapes.
+ */
+export function padEquipmentBoxesSafely(
+  boxes: readonly PipeBox[],
+  maxPad: number = AVOID_ROUTING_CONFIG.handleDotOffset,
+): PipeBox[] {
+  return boxes.map((box, i) => {
+    let pad: number = maxPad;
+    for (let j = 0; j < boxes.length; j++) {
+      if (i === j) continue;
+      const other = boxes[j]!;
+      const gx = Math.max(other.x - (box.x + box.w), box.x - (other.x + other.w));
+      const gy = Math.max(other.y - (box.y + box.h), box.y - (other.y + other.h));
+      const gap = Math.max(gx, gy);
+      if (gap <= 0) {
+        pad = 0;
+        break;
+      }
+      // Reserve at least 1px between two expanded boxes.
+      pad = Math.min(pad, Math.max(0, Math.floor((gap - 1) / 2)));
+    }
+    return pad > 0
+      ? { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 }
+      : { ...box };
+  });
+}
+
 function runAvoidPass(
   Avoid: Avoid,
   boxes: readonly PipeBox[],
   pipes: readonly AvoidPipeInput[],
   clearance: number,
   nudgingDistance: number,
+  useWaypoints: boolean,
 ): { results: AvoidRouteResult[]; allValid: boolean } {
   const router = new Avoid.Router(Avoid.RouterFlag.OrthogonalRouting);
   try {
     router.setRoutingParameter(Avoid.RoutingParameter.shapeBufferDistance, clearance);
     router.setRoutingParameter(Avoid.RoutingParameter.idealNudgingDistance, nudgingDistance);
-    router.setRoutingParameter(Avoid.RoutingParameter.segmentPenalty, 50);
-    router.setRoutingParameter(Avoid.RoutingParameter.crossingPenalty, 100);
+    router.setRoutingParameter(
+      Avoid.RoutingParameter.segmentPenalty,
+      AVOID_ROUTING_CONFIG.segmentPenalty,
+    );
+    router.setRoutingParameter(
+      Avoid.RoutingParameter.crossingPenalty,
+      AVOID_ROUTING_CONFIG.crossingPenalty,
+    );
 
     router.setRoutingOption(Avoid.RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes, true);
     router.setRoutingOption(Avoid.RoutingOption.nudgeOrthogonalTouchingColinearSegments, true);
@@ -257,19 +350,40 @@ function runAvoidPass(
       return classId;
     };
 
-    const resolvedEnds = pipes.map((pipe) => {
-      if (pipe.ends) {
-        return {
-          srcPinClass: getOrAddExplicitPin(pipe.sourceIdx, pipe.ends.source),
-          tgtPinClass: getOrAddExplicitPin(pipe.targetIdx, pipe.ends.target),
-        };
+    const resolvedEnds: Array<{ srcEnd: ConnEndLike; tgtEnd: ConnEndLike }> = pipes.map((pipe) => {
+      let srcEnd: ConnEndLike;
+      if (pipe.sourceIdx !== null) {
+        if (pipe.ends?.source) {
+          srcEnd = {
+            shape: shapes[pipe.sourceIdx]!,
+            pin: getOrAddExplicitPin(pipe.sourceIdx, pipe.ends.source),
+          };
+        } else {
+          needsAutoPins.add(pipe.sourceIdx);
+          srcEnd = { shape: shapes[pipe.sourceIdx]!, pin: AUTO_PIN_CLASS };
+        }
+      } else {
+        const pt = pipe.ends?.source ?? { x: 0, y: 0 };
+        srcEnd = { x: pt.x, y: pt.y, directions: Avoid.ConnDirFlag.ConnDirAll };
       }
-      needsAutoPins.add(pipe.sourceIdx);
-      needsAutoPins.add(pipe.targetIdx);
-      return {
-        srcPinClass: AUTO_PIN_CLASS,
-        tgtPinClass: AUTO_PIN_CLASS,
-      };
+
+      let tgtEnd: ConnEndLike;
+      if (pipe.targetIdx !== null) {
+        if (pipe.ends?.target) {
+          tgtEnd = {
+            shape: shapes[pipe.targetIdx]!,
+            pin: getOrAddExplicitPin(pipe.targetIdx, pipe.ends.target),
+          };
+        } else {
+          needsAutoPins.add(pipe.targetIdx);
+          tgtEnd = { shape: shapes[pipe.targetIdx]!, pin: AUTO_PIN_CLASS };
+        }
+      } else {
+        const pt = pipe.ends?.target ?? { x: 0, y: 0 };
+        tgtEnd = { x: pt.x, y: pt.y, directions: Avoid.ConnDirFlag.ConnDirAll };
+      }
+
+      return { srcEnd, tgtEnd };
     });
 
     for (const shapeIdx of needsAutoPins) {
@@ -277,12 +391,18 @@ function runAvoidPass(
     }
 
     const connectors = pipes.map((pipe, idx) => {
-      const { srcPinClass, tgtPinClass } = resolvedEnds[idx]!;
-      const conn = router.addConnector(
-        { shape: shapes[pipe.sourceIdx]!, pin: srcPinClass },
-        { shape: shapes[pipe.targetIdx]!, pin: tgtPinClass },
-      );
+      const { srcEnd, tgtEnd } = resolvedEnds[idx]!;
+      const conn = router.addConnector(srcEnd, tgtEnd);
       conn.setRoutingType(Avoid.ConnType.ConnType_Orthogonal);
+
+      if (useWaypoints && pipe.waypoints && pipe.waypoints.length > 0) {
+        const validCheckpoints = pipe.waypoints.filter(
+          (wp) => !boxes.some((box) => pointInsideBox(wp, box, clearance)),
+        );
+        if (validCheckpoints.length > 0) {
+          conn.setRoutingCheckpoints(validCheckpoints);
+        }
+      }
       return conn;
     });
 
@@ -331,18 +451,35 @@ export function routePipesWithAvoid(
   if (pipes.length === 0) return [];
   const Avoid = AvoidLib.getInstance();
 
-  const preferredClearance = Math.max(0, options?.clearance ?? DEFAULT_CLEARANCE);
-  const preferredNudging = Math.max(0, options?.nudgingDistance ?? DEFAULT_NUDGING_DISTANCE);
+  const preferredClearance = Math.max(
+    0,
+    options?.clearance ?? AVOID_ROUTING_CONFIG.defaultClearance,
+  );
+  const preferredNudging = Math.max(
+    0,
+    options?.nudgingDistance ?? AVOID_ROUTING_CONFIG.nudgingDistance,
+  );
 
-  const clearanceSteps = [...new Set([preferredClearance, 6, 2, 0.5, 0].filter((c) => c <= preferredClearance))];
+  const clearanceSteps = [
+    ...new Set([
+      preferredClearance,
+      ...AVOID_ROUTING_CONFIG.clearanceFallbackSteps.filter((c) => c <= preferredClearance),
+    ]),
+  ];
 
+  const hasWaypoints = pipes.some((p) => p.waypoints && p.waypoints.length > 0);
   let best: { results: AvoidRouteResult[]; allValid: boolean } | null = null;
 
-  for (const clearance of clearanceSteps) {
-    const nudging = clearance === 0 ? Math.min(preferredNudging, 2) : Math.min(preferredNudging, Math.max(2, clearance));
-    const pass = runAvoidPass(Avoid, boxes, pipes, clearance, nudging);
-    best = pass;
-    if (pass.allValid) return pass.results;
+  for (const useWaypoints of hasWaypoints ? [true, false] : [false]) {
+    for (const clearance of clearanceSteps) {
+      const nudging =
+        clearance === 0
+          ? Math.min(preferredNudging, AVOID_ROUTING_CONFIG.minNudgingDistance)
+          : Math.min(preferredNudging, Math.max(AVOID_ROUTING_CONFIG.minNudgingDistance, clearance));
+      const pass = runAvoidPass(Avoid, boxes, pipes, clearance, nudging, useWaypoints);
+      best = pass;
+      if (pass.allValid) return pass.results;
+    }
   }
 
   return best?.results ?? [];
