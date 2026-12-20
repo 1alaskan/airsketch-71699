@@ -76,3 +76,40 @@ t2("straighten keeps the pipe near its current ends instead of the card middle",
   const [path] = spr(a, b, [], { source: { x: 100, y: 40 }, target: { x: 300, y: 50 } });
   e2(path).toBe("M 100 45 L 300 45");
 });
+
+describe("tight-clearance regression", () => {
+  // Stage 2 (libavoid router): reduce clearance when cards are tight instead of giving up with an empty path.
+  it("returns a visible orthogonal path without crossing obstacles when non-overlapping cards are tightly packed", () => {
+    const source = { x: 0, y: 52, w: 80, h: 80 };
+    const target = { x: 81, y: 0, w: 80, h: 80 };
+    const obstacles = [{ x: 0, y: -40, w: 80, h: 91 }];
+
+    const [path] = straightPipeRoute(source, target, obstacles);
+    expect(path.trim()).not.toBe("");
+
+    const points = [...path.matchAll(/[ML]\s*(-?[\d.]+)\s+(-?[\d.]+)/g)].map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+    }));
+    expect(points.length).toBeGreaterThanOrEqual(2);
+
+    for (let i = 1; i < points.length; i++) {
+      const p0 = points[i - 1]!;
+      const p1 = points[i]!;
+      expect(p0.x === p1.x || p0.y === p1.y).toBe(true);
+      for (const box of obstacles) {
+        const crosses =
+          p0.x === p1.x
+            ? p0.x > box.x &&
+              p0.x < box.x + box.w &&
+              Math.max(p0.y, p1.y) > box.y &&
+              Math.min(p0.y, p1.y) < box.y + box.h
+            : p0.y > box.y &&
+              p0.y < box.y + box.h &&
+              Math.max(p0.x, p1.x) > box.x &&
+              Math.min(p0.x, p1.x) < box.x + box.w;
+        expect(crosses).toBe(false);
+      }
+    }
+  });
+});
