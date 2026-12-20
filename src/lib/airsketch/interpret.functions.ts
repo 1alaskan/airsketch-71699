@@ -85,7 +85,7 @@ const TOOLS = [
 export type InterpretResult = { ok: true; callsJson: string } | { ok: false; error: string };
 
 export const interpret = createServerFn({ method: "POST" })
-  .inputValidator((input: { utterance: string; diagram: Diagram }) => {
+  .validator((input: { utterance: string; diagram: Diagram }) => {
     if (typeof input?.utterance !== "string" || !input.utterance.trim()) throw new Error("Empty command");
     return { utterance: input.utterance.slice(0, 2000), diagram: input.diagram };
   })
